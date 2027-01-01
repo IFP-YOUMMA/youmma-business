@@ -26,7 +26,7 @@ import {
  */
 const ECRANS = {
   tableau_de_bord: { route: 'aujourdhui', routes: ['aujourdhui', 'transit'], libelle: 'Aujourd’hui', court: 'Accueil', icone: 'maison' },
-  caisse: { route: 'caisse', routes: ['caisse', 'ventes'], libelle: 'Caisse & ventes', court: 'Caisse', icone: 'caisse', onglet: true },
+  caisse: { route: 'caisse', routes: ['caisse', 'ventes', 'cloture'], libelle: 'Caisse & ventes', court: 'Caisse', icone: 'caisse', onglet: true },
   ventes: { route: 'ventes', libelle: 'Ventes', icone: 'ventes', dans: 'caisse' },
   affiche: { route: 'affiches', libelle: 'Affiche du jour', icone: 'image', droit: 'affiche.partager' },
   devis: { route: 'proformas', libelle: 'Devis', icone: 'document', droit: 'devis.creer', badgeDevis: true },

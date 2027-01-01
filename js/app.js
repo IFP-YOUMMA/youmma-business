@@ -16,6 +16,7 @@ import { chargerModules, modulesPour, accesRoute, moduleDeRoute, estLogistique, 
 import { chargerModes } from './modes-paiement.js';
 import { reprendreDepannage } from './depannage.js';
 import { surveillerUsage } from './installation.js';
+import { verifierExplicationAuDemarrage } from './caisse-jour.js';
 
 /* ------------------------------------------------------------ Écrans différés (étape 28) */
 
@@ -91,6 +92,8 @@ const ROUTES = {
   // Même logique pour le détail d'une vente (#/ventes/<id>).
   ventes: { vue: ecran((q) => import('./ventes.js' + q), 'afficherVentes'), pleinEcran: detailPleinEcran },
   depenses: { vue: ecran((q) => import('./depenses.js' + q), 'afficherDepenses') },
+  // Clôture de caisse : #/cloture (caisse du jour, historique), #/cloture/<id> (rapport imprimable, gérant et propriétaire).
+  cloture: { vue: ecran((q) => import('./cloture.js' + q), 'afficherCloture') },
   vendeurs: { vue: ecran((q) => import('./vendeurs.js' + q), 'afficherVendeurs'), droit: 'equipe' },
   rapports: { vue: ecran((q) => import('./rapports.js' + q), 'afficherRapports'), droit: 'rapports' },
   parametres: { vue: ecran((q) => import('./parametres.js' + q), 'afficherParametres') },
@@ -315,6 +318,10 @@ function resoudre() {
   }
   const nettoyage = prete(conteneur, params);
   if (typeof nettoyage === 'function') nettoyerVue = nettoyage;
+  // Clôture de caisse : un comptage validé dont l'écart n'est pas expliqué (appli fermée entre-temps) → on y retourne.
+  if (!route.publique && !route.horsShell && etat.boutique && nom !== 'cloture' && accesRoute('cloture') === 'ok') {
+    verifierExplicationAuDemarrage(etat.boutique.id, (cible) => { toast('Une clôture de caisse attend l’explication de son écart.', 'info', 6000); naviguer(cible); });
+  }
   return undefined;
 }
 

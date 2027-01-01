@@ -1,6 +1,7 @@
 /**
  * onglets-vente.js — Onglets de « Caisse & ventes » (étape 14) : Caisse (#/caisse) · Ventes (#/ventes) ·
- * Livraisons (#/ventes?onglet=livraisons, seulement si le module « livraisons » est actif).
+ * Livraisons (#/ventes?onglet=livraisons, seulement si le module « livraisons » est actif) · Clôture (#/cloture : ouverture,
+ * entrées et sorties, comptage et clôture de la caisse du jour).
  */
 import { aModule } from './modules.js';
 
@@ -9,7 +10,8 @@ export function ongletsVenteHTML(actif, { sombre = false } = {}) {
   const onglets = [
     ['caisse', 'Caisse', '#/caisse'],
     ['ventes', 'Ventes', '#/ventes'],
-    ...(aModule('livraisons') ? [['livraisons', 'Livraisons', '#/ventes?onglet=livraisons']] : [])
+    ...(aModule('livraisons') ? [['livraisons', 'Livraisons', '#/ventes?onglet=livraisons']] : []),
+    ['cloture', 'Clôture', '#/cloture']
   ];
   return `
     <nav class="onglets-pastilles onglets-vente ${sombre ? 'onglets-pastilles-sombre' : ''}" aria-label="Caisse & ventes">

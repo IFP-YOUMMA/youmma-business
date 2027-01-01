@@ -16,6 +16,7 @@ import { vignetteProduit } from './images/affichage.js';
 import { aModule, vocab, unArticle } from './modules.js';
 import { chargerModes, modesConnus, libelleMode, courtMode, apparenceMode } from './modes-paiement.js';
 import { ongletsVenteHTML } from './onglets-vente.js';
+import { etatCaisse, explicationEnAttente } from './caisse-jour.js';
 import { vehiculesActifs, creerLivraisonVente, ouvrirOrganiserLivraison } from './livraisons.js';
 import { chargerUnitesArticles, ouvrirChoixUnite, prixUnite, quantiteEnUnite, completerLignesBase } from './unites.js';
 import { aVariantes, ouvrirChoixVariante, chercherVarianteParCode, chargerVariantes, oublierVariantes, nomAvecVariante, libelleVariante } from './variantes.js';
@@ -180,6 +181,7 @@ export function afficherCaisse(conteneur, params) {
 
       <div class="caisse-corps">
         <section class="catalogue" aria-label="Articles">
+          <div class="bandeau-devis bandeau-rappel-caisse" data-zone="rappel-caisse" hidden></div>
           <div class="bandeau-devis" data-zone="devis" hidden></div>
           <label class="recherche-caisse">
             ${icone('recherche', 20, 2)}
@@ -1420,10 +1422,24 @@ export function afficherCaisse(conteneur, params) {
 
   /* ======================================================= Démarrage */
 
+  /** Clôture de caisse : vendre reste possible sans caisse ouverte, mais l'application le rappelle. */
+  async function rappelCaisse() {
+    const zoneRappel = conteneur.querySelector('[data-zone="rappel-caisse"]');
+    let e = null;
+    try { e = await etatCaisse(boutique.id); } catch { return; }
+    if (!e || !zoneRappel?.isConnected) return;
+    if (!e.caisse) zoneRappel.innerHTML = `<span>${icone('alerte', 16, 2)} La caisse n’est pas ouverte. Vous pouvez vendre, mais pensez à l’ouvrir avec le fond du matin.</span><a class="btn-lien" href="#/cloture">Ouvrir la caisse</a>`;
+    else if (explicationEnAttente(e)) zoneRappel.innerHTML = `<span class="bandeau-devis-alerte">${icone('alerte', 16, 2)} La clôture ${esc(e.caisse.numero)} attend l’explication de son écart.</span><a class="btn-lien" href="#/cloture">Expliquer l’écart</a>`;
+    else if (e.caisse.statut === 'comptee') zoneRappel.innerHTML = `<span>${icone('alerte', 16, 2)} La caisse ${esc(e.caisse.numero)} est comptée et attend son explication : la prochaine ne pourra s’ouvrir qu’après.</span>`;
+    else return;
+    zoneRappel.hidden = false;
+  }
+
   renderPanier();
   renderAttente();
   chargerDonnees().then(() => { if (params?.get('devis') && conteneur.isConnected) appliquerDevis(params.get('devis')); });
   chargerReglageRecuSms();
+  rappelCaisse();
   chargerReglages(boutique.id).then((r) => { s.reglagesDocs = r; }).catch(() => { /* boutons par défaut */ });
   if (params?.get('client')) preselectionnerClient(params.get('client'));
   if (params?.get('vendre') !== null || window.matchMedia('(min-width: 900px)').matches) {

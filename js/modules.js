@@ -20,6 +20,7 @@ export const estLogistique = () => courant.donnees?.activite?.code === 'logistiq
 export const MODULE_DE_ROUTE = {
   aujourdhui: 'tableau_de_bord',
   caisse: 'caisse',
+  cloture: 'caisse',
   ventes: 'ventes',
   stock: 'stock',
   clients: 'clients',

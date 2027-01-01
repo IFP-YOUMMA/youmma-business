@@ -3,6 +3,7 @@
  *
  * Droits (RLS) : lecture et ajout pour tous les membres, suppression pour le gérant / propriétaire,
  * pas de modification (pour corriger : supprimer puis ressaisir).
+ * Mode de paiement (clôture de caisse) : seules les dépenses payées en espèces sont retirées de la caisse.
  */
 import { sb } from './supabase.js';
 import { etat, peut, utilisateur } from './state.js';
@@ -21,7 +22,9 @@ const TITRES_REPARTITION = {
   moisDernier: 'Où part l’argent le mois dernier'
 };
 const LONGUEUR_MAX_LIBELLE = 120;
-const COLONNES_DEPENSE = 'id, libelle, categorie, montant, saisi_par, created_at';
+const COLONNES_DEPENSE = 'id, libelle, categorie, montant, mode, saisi_par, created_at';
+const MODES_DEPENSE = [['especes', 'Espèces'], ['orange_money', 'Orange Money'], ['mtn_momo', 'MTN MoMo']];
+const libelleModeDepense = (m) => (MODES_DEPENSE.find(([c]) => c === m) || [null, 'Espèces'])[1];
 
 function normaliserTexte(texte) {
   return String(texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -44,6 +47,7 @@ export function afficherDepenses(conteneur) {
     debutCharge: null,
     ventesMois: 0,
     categorie: null,
+    mode: 'especes',
     charge: false,
     jeton: 0
   };
@@ -104,6 +108,13 @@ export function afficherDepenses(conteneur) {
           </div>
         </div>
         <div class="champ">
+          <span class="etiquette" id="dep-mode-${suffixe}">Payée en</span>
+          <div class="puces" role="group" aria-labelledby="dep-mode-${suffixe}">
+            ${MODES_DEPENSE.map(([c, l]) => `<button type="button" class="puce ${c === s.mode ? 'active' : ''}" data-mode="${c}" aria-pressed="${c === s.mode}">${esc(l)}</button>`).join('')}
+          </div>
+          <span class="aide">Seules les dépenses en espèces sortent de la caisse.</span>
+        </div>
+        <div class="champ">
           <label for="dep-libelle-${suffixe}">Description</label>
           <input id="dep-libelle-${suffixe}" class="input" type="text" maxlength="${LONGUEUR_MAX_LIBELLE}" placeholder="Ex. Camion livraison chantier Kagbélen" data-ref="libelle">
         </div>
@@ -125,6 +136,12 @@ export function afficherDepenses(conteneur) {
 
     champ('montant').addEventListener('input', (e) => { montant = formaterSaisieMontant(e.target); });
     formulaire.addEventListener('click', (e) => {
+      const puceMode = e.target.closest('[data-mode]');
+      if (puceMode) {
+        s.mode = puceMode.dataset.mode;
+        formulaire.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('active', b === puceMode); b.setAttribute('aria-pressed', String(b === puceMode)); });
+        return;
+      }
       const puce = e.target.closest('[data-categorie]');
       if (!puce) return;
       s.categorie = puce.dataset.categorie;
@@ -155,6 +172,7 @@ export function afficherDepenses(conteneur) {
           libelle,
           categorie: s.categorie,
           montant,
+          mode: s.mode,
           saisi_par: utilisateur()?.id,
           created_at: createdAt
         })
@@ -165,7 +183,7 @@ export function afficherDepenses(conteneur) {
 
       s.depenses.unshift(data);
       s.depenses.sort((a, b) => b.created_at.localeCompare(a.created_at));
-      toast(`Dépense de ${formatGNF(data.montant)} enregistrée.`, 'succes');
+      toast(`Dépense de ${formatGNF(data.montant)} enregistrée (${libelleModeDepense(data.mode)}).`, 'succes');
       // Formulaire vidé, catégorie conservée.
       montant = null;
       champ('montant').value = '';
@@ -243,7 +261,7 @@ export function afficherDepenses(conteneur) {
     zone('liste').innerHTML = liste.map((d) => `
       <li class="ligne-depense ${gerer ? 'avec-action' : ''}">
         <span class="ld-date">${esc(formatDate(d.created_at, 'jourMois'))} · ${esc(formatDate(d.created_at, 'heure'))}</span>
-        <span class="ld-libelle">${esc(d.libelle)}</span>
+        <span class="ld-libelle">${esc(d.libelle)}${d.mode && d.mode !== 'especes' ? ` <span class="discret">· ${esc(libelleModeDepense(d.mode))}</span>` : ''}</span>
         <span class="ld-categorie"><span class="badge-categorie">${esc(libelleCategorie(d.categorie))}</span></span>
         <span class="ld-par">${esc(noms.get(d.saisi_par) || '—')}</span>
         <span class="ld-montant">${formatGNF(d.montant)}</span>

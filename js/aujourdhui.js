@@ -97,8 +97,9 @@ export function afficherAujourdhui(conteneur) {
     const sousEncaisser = parts.length ? capitaliser(parts.join(' · ')) : moduleVisible('chantiers') ? 'Aucun crédit, aucune dette chantier' : 'Aucun crédit en cours';
     const cartes = [
       carte({ libelle: 'Ventes du jour', valeur: gnf(s.ventes_jour), extra: courbe(jours), sous: `Hier : ${formatGNF(s.ventes_hier)}`, classe: 'auj-kpi-ventes' }),
-      carte({ libelle: 'Espèces attendues en caisse', valeur: gnf(especes),
-        sous: especes <= 0 ? 'Rien à remettre ce soir' : depenses ? `À remettre ce soir, après vos dépenses du jour (${formatGNF(depenses)})` : 'À remettre ce soir' }),
+      // « Espèces attendues » : le serveur ne l'envoie qu'au gérant et au propriétaire (le vendeur compte la caisse à l'aveugle).
+      ...(s.especes_attendues === null || s.especes_attendues === undefined ? [] : [carte({ libelle: 'Espèces attendues en caisse', valeur: gnf(especes),
+        sous: especes <= 0 ? 'Rien à remettre ce soir' : depenses ? `À remettre ce soir, après les dépenses du jour payées en espèces` : 'À remettre ce soir' })]),
       carte({ libelle: 'À encaisser', valeur: gnf(s.a_encaisser), sous: sousEncaisser })
     ];
     if (s.patron && s.benefice_jour !== null && s.benefice_jour !== undefined) {
