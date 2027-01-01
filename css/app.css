@@ -3189,8 +3189,12 @@ body { font-variant-numeric: tabular-nums; }
   }
   .bouton-vendre:hover { color: #FFFFFF; background: var(--primary-dark); }
   .shell.plein .bouton-vendre { display: none; }
+  /* Documents (clôture, relevé de chantier, devis, rapports) : le bouton ne recouvre jamais un total. */
+  .shell:has(.releve-document, .apercu-doc, .page-rapports) .bouton-vendre { display: none; }
   .page { padding: 16px; gap: 14px; }
 }
+/* Impression et PDF (A4 ou ticket) : jamais de bouton « Vendre » sur le papier. */
+@media print { .bouton-vendre { display: none !important; } }
 
 /* ---------------- Onglets en pastilles (Caisse & ventes, Boutique en ligne) */
 .onglets-pastilles { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 11px; background: var(--separateur); align-self: flex-start; max-width: 100%; }

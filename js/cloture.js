@@ -170,6 +170,7 @@ function afficherJournee(conteneur) {
       titre: type === 'entree' ? 'Entrée d’argent' : 'Sortie d’argent',
       contenu: `
         <form class="form-modale" novalidate>
+          ${type === 'entree' ? '<p class="discret" data-ref="note-vente">Pour une vente, utilisez l’onglet Caisse.</p>' : ''}
           <div class="champ">
             <label for="cl-mvt-montant">Montant (GNF)</label>
             <input id="cl-mvt-montant" class="input input-montant" type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-ref="montant">
