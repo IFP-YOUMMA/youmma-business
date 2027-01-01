@@ -3947,3 +3947,35 @@ a.cl-liste-ligne:hover { background: var(--bg); }
   body.impression-bilan .releve-document { border: none; box-shadow: none; padding: 0; gap: 12px; }
   body.impression-bilan .releve-table tr { break-inside: avoid; }
 }
+
+/* =========================================================================
+   Vente sans réseau (js/hors-ligne.js) : bandeau, caisse, liste d'attente, ventes et Aujourd'hui
+   ========================================================================= */
+.bandeau-hors-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px; background: var(--alerte-bg); color: var(--alerte); font-size: 13px; font-weight: 700; }
+.bandeau-hors-ligne > span { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.bandeau-hors-ligne svg, .bandeau-caisse-hors-ligne svg { flex: none; }
+.bandeau-hors-ligne .btn-lien { flex: none; }
+.bandeau-hors-ligne.avec-refus { background: var(--danger-bg); color: var(--danger); }
+.bandeau-hors-ligne .btn-lien { font-size: 13px; }
+.bandeau-caisse-hors-ligne { background: var(--alerte-bg); color: var(--alerte); }
+.note-hors-ligne { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 9px 12px; border-radius: 10px; background: var(--alerte-bg); color: var(--alerte); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.note-hors-ligne svg { flex: none; margin-top: 1px; }
+.confirmation-icone.confirmation-hors-ligne { background: var(--alerte-bg); color: var(--alerte); }
+.confirmation-numero small { font-weight: 600; color: var(--muted); font-size: 12px; }
+.liste-hl { list-style: none; margin: 10px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ligne-hl { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--border-doux); border-radius: 12px; background: var(--card); font-size: 13px; }
+.ligne-hl.refusee { border-color: var(--danger); background: var(--danger-bg); }
+.ligne-hl-haut { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.ligne-hl-raison { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; color: var(--danger); font-weight: 700; }
+.ligne-hl-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.tag-hors-ligne { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--alerte-bg); color: var(--alerte); font-size: 11px; font-weight: 800; vertical-align: 1px; white-space: nowrap; }
+.tag-hors-ligne.avec-alerte { background: var(--danger-bg); color: var(--danger); }
+.bandeau-vente-hors-ligne { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--alerte-bg); color: var(--alerte); font-size: 13px; }
+.bandeau-vente-hors-ligne p { display: flex; align-items: flex-start; gap: 6px; margin: 0; line-height: 1.4; }
+.bandeau-vente-hors-ligne p + p { margin-top: 6px; }
+.bandeau-vente-hors-ligne .alerte-hl { color: var(--danger); font-weight: 700; }
+.auj-hors-ligne[hidden] { display: none; }
+.auj-hors-ligne p { margin: 6px 0; font-size: 13.5px; }
+.auj-hors-ligne h2 { display: flex; align-items: center; gap: 6px; }
+.auj-hl-credit { color: var(--primary-dark); }
+.auj-hl-alerte { display: flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 700; }

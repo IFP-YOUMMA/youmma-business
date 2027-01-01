@@ -1,8 +1,10 @@
 /**
  * caisse.js — Caisse / nouvelle vente (maquettes Caisse.dc.html et CaisseMobile.dc.html).
  *
- * Le front n'envoie jamais de prix : valider_vente reçoit [{produit_id, quantite}] et
- * recalcule tout côté serveur. Les prix affichés ici servent seulement à l'aperçu.
+ * En direct, le serveur recalcule tout (enregistrer_vente, prix du catalogue) : les prix affichés ici servent à
+ * l'aperçu. Sans réseau (cahier, section 6), la vente est gardée sur le téléphone avec le prix appliqué au client
+ * et l'heure de la vente, puis envoyée au retour du réseau (js/hors-ligne.js). Chaque vente a un identifiant créé
+ * ici : envoyée deux fois, elle n'est enregistrée qu'une fois.
  */
 import { sb } from './supabase.js';
 import { etat, licenceExpiree, peut } from './state.js';
@@ -17,6 +19,10 @@ import { aModule, vocab, unArticle } from './modules.js';
 import { chargerModes, modesConnus, libelleMode, courtMode, apparenceMode } from './modes-paiement.js';
 import { ongletsVenteHTML } from './onglets-vente.js';
 import { etatCaisse, explicationEnAttente, CLOTURE_ACTIVE } from './caisse-jour.js';
+import {
+  estErreurReseau, horsLigne, avecDelai, photoBoutique, garderPhoto, mettreEnFile, retirerDuStockPhoto, ajouterDetteClientPhoto,
+  numeroProvisoire, nbEnAttente, ouvrirVentesEnAttente
+} from './hors-ligne.js';
 import { vehiculesActifs, creerLivraisonVente, ouvrirOrganiserLivraison } from './livraisons.js';
 import { chargerUnitesArticles, ouvrirChoixUnite, prixUnite, quantiteEnUnite, completerLignesBase } from './unites.js';
 import { aVariantes, ouvrirChoixVariante, chercherVarianteParCode, chargerVariantes, oublierVariantes, nomAvecVariante, libelleVariante } from './variantes.js';
@@ -31,6 +37,8 @@ const ICONES_UNITES = {
   'm²': 'carreau', m2: 'carreau', voyage: 'camion', kg: 'clou'
 };
 const ECHEANCE_PAR_DEFAUT_JOURS = 7;
+/** Réseau qui ne répond plus : au-delà, la vente est gardée sur le téléphone (même identifiant) au lieu d'attendre. */
+const DELAI_ENVOI_MS = 20000;
 const MESSAGE_LICENCE = 'Votre licence a expiré. Vous pouvez consulter vos données mais plus enregistrer de ventes.';
 
 /** Recherche insensible aux accents et à la casse. */
@@ -76,7 +84,11 @@ export function afficherCaisse(conteneur, params) {
     /** Codes-barres des cases des modèles chargés (code → case) : scan possible sans réseau. */
     codesCases: new Map(),
     /** Réglages des documents (facture A4 / reçu A4, format par défaut). */
-    reglagesDocs: null
+    reglagesDocs: null,
+    /** Articles, prix et stocks lus sur le téléphone (pas de réseau à l'ouverture) : date de la photo, sinon null. */
+    depuisPhoto: null,
+    /** Vrai sans réseau (ou données lues sur le téléphone) : la vente sera gardée puis envoyée plus tard. */
+    get horsLigne() { return horsLigne() || Boolean(this.depuisPhoto); }
   };
   const cleAttente = `yb_attente_${boutique.id}`;
   const zone = (nom) => conteneur.querySelector(`[data-zone="${nom}"]`);
@@ -183,6 +195,7 @@ export function afficherCaisse(conteneur, params) {
         <section class="catalogue" aria-label="Articles">
           <div class="bandeau-devis bandeau-rappel-caisse" data-zone="rappel-caisse" hidden></div>
           <div class="bandeau-devis" data-zone="devis" hidden></div>
+          <div class="bandeau-devis bandeau-caisse-hors-ligne" data-zone="hors-ligne" hidden></div>
           <label class="recherche-caisse">
             ${icone('recherche', 20, 2)}
             <span class="sr-only">Rechercher ${esc(unArticle())} ou scanner un code-barres</span>
@@ -343,6 +356,7 @@ export function afficherCaisse(conteneur, params) {
         </label>` : ''}
 
         ${expiree ? `<p class="note-licence" role="alert">${icone('alerte', 18, 2)} ${MESSAGE_LICENCE}</p>` : ''}
+        ${s.horsLigne && !expiree ? `<p class="note-hors-ligne">${icone('horloge', 16, 2)} Pas de réseau : la vente sera gardée sur ce téléphone et envoyée au retour du réseau (pas de reçu SMS).</p>` : ''}
 
         <div class="panier-actions">
           <button type="button" class="btn btn-secondaire btn-grand" data-action="mettre-en-attente" ${lignes.length ? '' : 'disabled'}>Mettre en attente</button>
@@ -359,7 +373,8 @@ export function afficherCaisse(conteneur, params) {
     if (c) {
       const tel = c.telephone ? formatTelephone(c.telephone) : 'Sans téléphone';
       const solde = Number(c.solde_credit) > 0 ? `crédit en cours : ${formatGNF(c.solde_credit)}` : 'aucun crédit en cours';
-      detail = `${tel} · ${solde}`;
+      // Sans réseau : dernière dette connue sur ce téléphone.
+      detail = `${tel} · ${solde}${s.horsLigne ? ' (peut ne pas être à jour)' : ''}`;
     }
     return `
       <button type="button" class="client-bouton" data-action="choisir-client">
@@ -850,6 +865,15 @@ export function afficherCaisse(conteneur, params) {
     const resultats = el.querySelector('[data-zone="resultats-clients"]');
     let clientsAffiches = [];
 
+    /** Sans réseau : clients gardés sur le téléphone (seuls les clients déjà enregistrés peuvent prendre à crédit). */
+    function clientsDuTelephone(q) {
+      const tous = photoBoutique(boutique.id)?.clients;
+      if (!tous) return null;
+      const t = normaliserTexte(q);
+      const chiffres = q.replace(/\D/g, '');
+      return tous.filter((c) => !q || normaliserTexte(c.nom).includes(t) || (chiffres.length >= 3 && String(c.telephone || '').includes(chiffres))).slice(0, 12);
+    }
+
     async function rechercher(texte) {
       let requete = sb.from('clients').select('id, nom, telephone, solde_credit').eq('boutique_id', boutique.id).order('nom').limit(12);
       const q = texte.replace(/[,()*%\\]/g, ' ').trim();
@@ -857,10 +881,22 @@ export function afficherCaisse(conteneur, params) {
         const chiffres = q.replace(/\D/g, '');
         requete = requete.or(`nom.ilike.%${q}%${chiffres.length >= 3 ? `,telephone.ilike.%${chiffres}%` : ''}`);
       }
-      const { data, error } = await requete;
+      let data = null;
+      let error = null;
+      let local = false;
+      if (horsLigne()) error = new Error('Failed to fetch');
+      else ({ data, error } = await requete.then((r) => r, (err) => ({ data: null, error: err })));
+      if (error && estErreurReseau(error)) {
+        data = clientsDuTelephone(q);
+        if (!data) { resultats.innerHTML = '<p class="bloc-erreur">Pas de réseau, et aucun client n’est encore gardé sur ce téléphone.</p>'; return; }
+        error = null;
+        local = true;
+      }
       if (error) { resultats.innerHTML = `<p class="bloc-erreur">${esc(messageErreur(error))}</p>`; return; }
+      el.querySelector('[data-action="nouveau-client"]').hidden = local;
       clientsAffiches = data;
       resultats.innerHTML = `
+        ${local ? '<p class="note-hors-ligne">Pas de réseau : clients gardés sur ce téléphone. Les dettes affichées peuvent ne pas être à jour. Pas de nouveau client sans réseau.</p>' : ''}
         <button type="button" class="item-client" data-client="">
           <span class="avatar">${icone('client', 18, 2)}</span>
           <span class="client-textes"><span class="gras">Client comptoir</span><span class="discret">Vente sans client (pas de crédit possible)</span></span>
@@ -870,7 +906,7 @@ export function afficherCaisse(conteneur, params) {
             <span class="avatar">${esc(initiales(c.nom))}</span>
             <span class="client-textes">
               <span class="gras">${esc(c.nom)}</span>
-              <span class="discret">${esc(c.telephone ? formatTelephone(c.telephone) : 'Sans téléphone')}${Number(c.solde_credit) > 0 ? ` · crédit ${formatGNF(c.solde_credit)}` : ''}</span>
+              <span class="discret">${esc(c.telephone ? formatTelephone(c.telephone) : 'Sans téléphone')}${Number(c.solde_credit) > 0 ? ` · ${local ? 'dernière dette connue' : 'crédit'} ${formatGNF(c.solde_credit)}` : ''}</span>
             </span>
           </button>`).join('')}
         ${!data.length && q ? `<p class="discret">Aucun client trouvé pour « ${esc(texte)} ».</p>` : ''}`;
@@ -884,6 +920,7 @@ export function afficherCaisse(conteneur, params) {
         fermer();
       }
       if (e.target.closest('[data-action="nouveau-client"]')) {
+        if (horsLigne()) { toast('Pas de réseau : un nouveau client ne peut pas être créé. Choisissez un client déjà enregistré ou vendez au comptoir.', 'erreur', 7000); return; }
         fermer();
         ouvrirFormulaireClient({ onEnregistre: choisirClient });
       }
@@ -961,24 +998,58 @@ export function afficherCaisse(conteneur, params) {
       }))
     };
 
+    // Identifiant créé sur le téléphone et heure de la vente : une vente envoyée deux fois n'est enregistrée qu'une fois.
+    const params = {
+      p_id: null,
+      p_boutique: boutique.id,
+      p_client: s.client?.id || null,
+      p_lignes: [...s.panier.values()].map((l) => {
+        const { produit, quantite, variante, unite } = l;
+        const prix = prixLigne(l); // prix appliqué au client (gardé seulement pour une vente faite sans réseau)
+        if (variante) return { produit_id: produit.id, variante_id: variante.id, quantite, prix_unitaire: prix };
+        return unite ? { produit_id: produit.id, unite_id: unite.id, quantite, prix_unitaire: prix } : { produit_id: produit.id, quantite, prix_unitaire: prix };
+      }),
+      p_remise: remise,
+      p_mode: s.mode,
+      p_type_prix: s.typePrix,
+      p_echeance: instantane.echeance,
+      p_recu_sms: instantane.recuSms,
+      p_hors_ligne: false,
+      p_vendue_le: new Date().toISOString()
+    };
+
+    // Même panier renvoyé après une coupure : même identifiant (la vente est peut-être déjà arrivée au serveur).
+    const signature = JSON.stringify([params.p_client, params.p_lignes, params.p_remise, params.p_mode, params.p_type_prix]);
+    params.p_id = s.dernierEssai?.signature === signature ? s.dernierEssai.id : nouvelIdentifiant();
+    s.dernierEssai = { signature, id: params.p_id };
+
+    // Sans réseau : ce qui a besoin du serveur tout de suite n'est pas possible.
+    if (s.horsLigne) {
+      const refus = raisonRefusHorsLigne(instantane);
+      if (refus) { toast(refus, 'erreur', 7000); return; }
+      garderVenteHorsLigne(params, instantane);
+      return;
+    }
+
     s.enCours = true;
     renderPanier();
     try {
-      const { data, error } = await sb.rpc('valider_vente', {
-        p_boutique: boutique.id,
-        p_client: s.client?.id || null,
-        p_lignes: [...s.panier.values()].map(({ produit, quantite, variante, unite }) => {
-          if (variante) return { produit_id: produit.id, variante_id: variante.id, quantite };
-          return unite ? { produit_id: produit.id, unite_id: unite.id, quantite } : { produit_id: produit.id, quantite };
-        }),
-        p_remise: remise,
-        p_mode: s.mode,
-        p_type_prix: s.typePrix,
-        p_echeance: instantane.echeance,
-        p_recu_sms: instantane.recuSms
-      });
-      if (error) throw error;
+      const controle = new AbortController();
+      const minuterie = setTimeout(() => controle.abort(), DELAI_ENVOI_MS);
+      const { data, error } = await avecDelai(sb.rpc('enregistrer_vente', params).abortSignal(controle.signal), DELAI_ENVOI_MS + 1000);
+      clearTimeout(minuterie);
+      if (error) {
+        // Réseau coupé pendant l'envoi (la vente est peut-être arrivée) : gardée avec le MÊME identifiant ;
+        // à l'envoi suivant, le serveur renverra la vente déjà reçue au lieu d'en créer une deuxième.
+        if ((estErreurReseau(error) || /permission denied for function/i.test(String(error.message))) && !raisonRefusHorsLigne(instantane)) {
+          s.enCours = false;
+          garderVenteHorsLigne(params, instantane);
+          return;
+        }
+        throw error;
+      }
       const vente = (Array.isArray(data) ? data[0] : data) || {};
+      s.dernierEssai = null;
       const devis = s.devis;
       s.enCours = false;
       oublierVariantes();
@@ -1001,6 +1072,100 @@ export function afficherCaisse(conteneur, params) {
       const message = String(err?.message || '');
       if (/STOCK_INSUFFISANT|PRODUIT_INTROUVABLE|PRODUIT_EPUISE|VARIANTE_/.test(message)) { oublierVariantes(); chargerDonnees(); }
     }
+  }
+
+  /** Identifiant unique de la vente, créé sur le téléphone. */
+  function nouvelIdentifiant() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const o = crypto.getRandomValues(new Uint8Array(16));
+    o[6] = (o[6] & 0x0f) | 0x40;
+    o[8] = (o[8] & 0x3f) | 0x80;
+    const h = [...o].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+
+  /** Ce qui empêche de garder la vente sans réseau (null si elle peut l'être). */
+  function raisonRefusHorsLigne(instantane) {
+    if (instantane.livraison) return 'Pas de réseau : une vente avec livraison ne peut pas être enregistrée. Décochez la livraison ou attendez le réseau.';
+    if (s.devis) return 'Pas de réseau : une vente issue d’un devis doit attendre le réseau.';
+    if (instantane.mode === 'credit' && !photoBoutique(boutique.id)?.clients?.some((c) => c.id === instantane.client?.id)) {
+      return 'Pas de réseau : le crédit n’est possible que pour un client déjà enregistré sur ce téléphone.';
+    }
+    return null;
+  }
+
+  /**
+   * Vente faite sans réseau : gardée sur le téléphone (file d'envoi), stock et dette connus mis à jour ici,
+   * reçu imprimable tout de suite avec un numéro provisoire. Jamais de reçu par SMS.
+   */
+  function garderVenteHorsLigne(params, instantane) {
+    const numero = numeroProvisoire(new Date(params.p_vendue_le));
+    const total = instantane.sousTotal - instantane.remise;
+    const recu = {
+      numero, date: params.p_vendue_le, client: instantane.client ? { id: instantane.client.id, nom: instantane.client.nom } : null,
+      mode: instantane.mode, echeance: instantane.echeance, lignes: instantane.lignes, sousTotal: instantane.sousTotal,
+      remise: instantane.remise, total, montantRecu: instantane.montantRecu,
+      monnaie: instantane.montantRecu !== null ? instantane.montantRecu - total : null, fraisLivraison: 0, vendeur: etat.membre?.nom || null
+    };
+    const resume = `${libelleMode(instantane.mode)}${instantane.client ? ` · ${instantane.client.nom}` : ''} · ${instantane.lignes.length} article${instantane.lignes.length > 1 ? 's' : ''}`;
+    const garde = mettreEnFile({ id: params.p_id, params: { ...params, p_hors_ligne: true, p_recu_sms: false }, recu, resume });
+    if (!garde) {
+      s.enCours = false;
+      renderPanier();
+      toast('Le téléphone n’a plus de place : la vente n’a PAS été gardée. Libérez de la place ou attendez le réseau.', 'erreur', 10000);
+      return;
+    }
+    // Stock et dette connus sur ce téléphone (la caisse suivante en tient compte).
+    const lignesStock = [...s.panier.values()].map((l) => ({ produit_id: l.produit.id, base: l.quantite * (l.unite?.facteur || 1) }));
+    lignesStock.forEach((l) => {
+      const p = s.produits.find((x) => x.id === l.produit_id);
+      if (p && !p.sur_commande) p.stock = Number(p.stock) - l.base;
+    });
+    retirerDuStockPhoto(boutique.id, lignesStock);
+    if (instantane.mode === 'credit' && instantane.client) {
+      ajouterDetteClientPhoto(boutique.id, instantane.client.id, total);
+    }
+    s.enCours = false;
+    s.dernierEssai = null;
+    viderPanier();
+    s.panierOuvert = false;
+    document.body.classList.remove('panier-plein-ecran');
+    renderTout();
+    afficherConfirmationHorsLigne(recu, instantane);
+  }
+
+  function afficherConfirmationHorsLigne(recu, instantane) {
+    const n = nbEnAttente(boutique.id);
+    const { el, fermer } = ouvrirModale({
+      titre: 'Vente gardée sur le téléphone',
+      contenu: `
+        <div class="confirmation">
+          <span class="confirmation-icone confirmation-hors-ligne">${icone('horloge', 32, 2.4)}</span>
+          <p class="confirmation-numero">Vente ${esc(recu.numero)} <small>(numéro provisoire)</small></p>
+          <p class="confirmation-total">${formatGNF(recu.total)}</p>
+          <p class="discret">${esc(libelleMode(recu.mode))}${recu.client ? ' · ' + esc(recu.client.nom) : ''}</p>
+          ${recu.monnaie !== null ? `<div class="confirmation-monnaie"><span>Monnaie à rendre</span><strong>${formatGNF(Math.max(0, recu.monnaie))}</strong></div>` : ''}
+          ${instantane.echeance ? `<p class="discret">À ajouter au crédit du client · échéance le ${esc(formatDate(instantane.echeance, 'court'))}</p>` : ''}
+          <p class="note-hors-ligne">Pas de réseau : la vente est gardée sur ce téléphone, même s’il s’éteint. Elle sera envoyée toute seule au retour du réseau
+            (${n} vente${n > 1 ? 's' : ''} à envoyer).</p>
+        </div>
+        <div class="boutons-documents">
+          <button type="button" class="btn btn-primaire" data-action="imprimer-hl">${icone('imprimante', 18, 2)} Ticket 80 mm</button>
+          <button type="button" class="btn btn-secondaire" data-action="voir-attente">Ventes à envoyer</button>
+        </div>
+        <div class="modale-actions">
+          <button type="button" class="btn btn-primaire btn-grand" data-action="nouvelle-vente">Nouvelle vente</button>
+        </div>`,
+      onFermer: () => conteneur.querySelector('#recherche-caisse')?.focus()
+    });
+    el.querySelector('[data-action="nouvelle-vente"]').focus();
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="nouvelle-vente"]')) fermer();
+      if (e.target.closest('[data-action="voir-attente"]')) { fermer(); ouvrirVentesEnAttente(); }
+      if (e.target.closest('[data-action="imprimer-hl"]')) {
+        imprimerRecuVente({ ...recu, client: recu.client?.nom || null }, { mentions: ['Vente hors connexion — numéro définitif à l’envoi'] });
+      }
+    });
   }
 
   /** Livraison de la vente qui vient d'être validée : { ok, livraison?, erreur? } (la vente reste valide quoi qu'il arrive). */
@@ -1264,7 +1429,8 @@ export function afficherCaisse(conteneur, params) {
   /* ======================================================= Chargement des données */
 
   async function chargerDonnees() {
-    const [produitsRes, categoriesRes] = await Promise.all([
+    // Internet qui ne répond pas (téléphone « connecté » sans données) : la photo du téléphone après 10 s.
+    const [produitsRes, categoriesRes] = horsLigne() ? [{ error: new Error('Failed to fetch') }, { error: null }] : await avecDelai(Promise.all([
       sb.from('produits')
         .select('id, categorie_id, nom, unite, prix_detail, prix_gros, prix_promo, promo_fin, stock, seuil_alerte, sur_commande, code_barre, photo_url, photo_mini_url, tailles, couleurs')
         .eq('boutique_id', boutique.id)
@@ -1272,7 +1438,8 @@ export function afficherCaisse(conteneur, params) {
         .order('nom'),
       sb.from('categories').select('id, nom, ordre').eq('boutique_id', boutique.id).order('ordre').order('nom'),
       chargerModes('vente') // modes proposés : modes_de_paiement('vente')
-    ]);
+    ]), 10000).then((r) => (Array.isArray(r) ? r : [r, { error: null }]));
+    if ((produitsRes.error || categoriesRes.error) && estErreurReseau(produitsRes.error || categoriesRes.error) && chargerDepuisPhoto()) return;
     if (produitsRes.error || categoriesRes.error) {
       zone('articles').innerHTML = `<p class="bloc-erreur">${icone('alerte', 18, 2)} ${esc(messageErreur(produitsRes.error || categoriesRes.error))}</p>`;
       return;
@@ -1281,6 +1448,11 @@ export function afficherCaisse(conteneur, params) {
     s.categories = categoriesRes.data;
     s.unites = await chargerUnitesArticles(s.produits.filter((p) => !aVariantes(p)).map((p) => p.id));
     s.charge = true;
+    s.depuisPhoto = null;
+    renderBandeauPhoto();
+    // Photo gardée sur le téléphone pour vendre sans réseau (articles, prix, stocks, unités, clients).
+    garderPhoto(boutique.id, { produits: s.produits, categories: s.categories, unites: [...s.unites] });
+    garderClientsPhoto();
     chargerCodesCases();
     if (s.categorie !== 'tous' && !s.categories.some((c) => c.id === s.categorie)) s.categorie = 'tous';
 
@@ -1292,6 +1464,53 @@ export function afficherCaisse(conteneur, params) {
     });
     renderCategories();
     renderTout();
+  }
+
+  /** Sans réseau : articles, prix et stocks de la dernière photo gardée sur ce téléphone. Faux s'il n'y en a pas. */
+  function chargerDepuisPhoto() {
+    const photo = photoBoutique(boutique.id);
+    if (!photo?.produits) return false;
+    s.produits = photo.produits;
+    s.categories = photo.categories || [];
+    s.unites = new Map(photo.unites || []);
+    s.charge = true;
+    s.depuisPhoto = photo.le;
+    if (s.categorie !== 'tous' && !s.categories.some((c) => c.id === s.categorie)) s.categorie = 'tous';
+    s.panier.forEach((ligne, cle) => {
+      const produit = s.produits.find((p) => p.id === ligne.produit.id);
+      if (produit) ligne.produit = produit; else s.panier.delete(cle);
+    });
+    renderBandeauPhoto();
+    renderCategories();
+    renderTout();
+    return true;
+  }
+
+  function renderBandeauPhoto() {
+    const z = zone('hors-ligne');
+    if (!z) return;
+    z.hidden = !s.depuisPhoto;
+    z.innerHTML = s.depuisPhoto
+      ? `<span>${icone('horloge', 16, 2)} Pas de réseau : articles, prix et stocks du ${esc(formatDate(s.depuisPhoto, 'complet'))}. Les ventes sont gardées sur ce téléphone et partiront au retour du réseau.</span>
+         <button type="button" class="btn-lien" data-action="recharger-caisse">Réessayer</button>`
+      : '';
+  }
+
+  /** Clients de la boutique gardés sur le téléphone (crédit sans réseau), sans bloquer la caisse. */
+  async function garderClientsPhoto() {
+    try {
+      const clients = [];
+      for (let debut = 0; debut < 5000; debut += 1000) {
+        const { data, error } = await sb.from('clients').select('id, nom, telephone, solde_credit').eq('boutique_id', boutique.id)
+          .order('nom').range(debut, debut + 999);
+        if (error) throw error;
+        clients.push(...data);
+        if (data.length < 1000) break;
+      }
+      garderPhoto(boutique.id, { clients });
+    } catch (err) {
+      console.warn('[YOUMMA] Clients non gardés pour le hors-ligne :', err?.message || err);
+    }
   }
 
   /** Cases (code-barres) des modèles à tailles / couleurs de la caisse, gardées en mémoire pour le scan hors connexion. */
@@ -1353,6 +1572,7 @@ export function afficherCaisse(conteneur, params) {
         s.devis = null;
         return renderBandeauDevis();
       case 'valider': return valider();
+      case 'recharger-caisse': return chargerDonnees();
       case 'ouvrir-panier': return basculerPanier(true);
       case 'fermer-panier': return basculerPanier(false);
       default: return undefined;
@@ -1441,7 +1661,13 @@ export function afficherCaisse(conteneur, params) {
   chargerDonnees().then(() => { if (params?.get('devis') && conteneur.isConnected) appliquerDevis(params.get('devis')); });
   chargerReglageRecuSms();
   rappelCaisse();
-  chargerReglages(boutique.id).then((r) => { s.reglagesDocs = r; }).catch(() => { /* boutons par défaut */ });
+  chargerReglages(boutique.id).then((r) => { s.reglagesDocs = r; garderPhoto(boutique.id, { reglages: r }); })
+    .catch(() => { s.reglagesDocs = photoBoutique(boutique.id)?.reglages || null; /* boutons par défaut */ });
+  // Réseau revenu pendant que la caisse affichait la photo : articles et stocks rechargés.
+  const surRetourReseau = () => { if (s.depuisPhoto && conteneur.isConnected) chargerDonnees(); else renderPanier(); };
+  const surPerteReseau = () => { if (conteneur.isConnected) renderPanier(); };
+  window.addEventListener('online', surRetourReseau);
+  window.addEventListener('offline', surPerteReseau);
   if (params?.get('client')) preselectionnerClient(params.get('client'));
   if (params?.get('vendre') !== null || window.matchMedia('(min-width: 900px)').matches) {
     conteneur.querySelector('#recherche-caisse').focus({ preventScroll: true });
@@ -1449,6 +1675,8 @@ export function afficherCaisse(conteneur, params) {
 
   return function nettoyer() {
     document.removeEventListener('keydown', surToucheGlobale);
+    window.removeEventListener('online', surRetourReseau);
+    window.removeEventListener('offline', surPerteReseau);
     document.body.classList.remove('panier-plein-ecran');
   };
 }

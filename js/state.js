@@ -36,6 +36,8 @@ const CLE_DANS_BOUTIQUE = 'yb_dans_boutique';
  */
 export async function chargerEntree() {
   etat.entree = null;
+  // Ouverture sans réseau : on garde la boutique mémorisée (aucune requête, elle attendrait le réseau).
+  if (ouvertHorsLigne) return etat.entree;
   try {
     const { data, error } = await sb.rpc('mon_entree');
     if (error) throw error;
@@ -88,13 +90,46 @@ export function utilisateur() {
   return etat.session?.user ?? null;
 }
 
-/** Récupère la session enregistrée par Supabase dans le navigateur. */
+/**
+ * Session gardée par Supabase sur le téléphone, lue directement (sans réseau) : sert seulement à savoir qui est
+ * connecté pour ouvrir l'application hors ligne (vente sans réseau). Le jeton est renouvelé au retour du réseau.
+ */
+export function sessionGardee() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const cle = localStorage.key(i);
+      if (!/^sb-.*-auth-token$/.test(cle)) continue;
+      const s = JSON.parse(localStorage.getItem(cle));
+      const session = s?.currentSession || s;
+      if (session?.user?.id && session?.refresh_token) return session;
+    }
+  } catch { /* stockage illisible */ }
+  return null;
+}
+
+/** Vrai si l'application a été ouverte sans réseau (données gardées sur le téléphone). */
+export let ouvertHorsLigne = false;
+if (typeof window !== 'undefined') window.addEventListener('online', () => { ouvertHorsLigne = false; });
+const erreurReseau = (err) => navigator.onLine === false || /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(String(err?.message || err || ''));
+
+/** Récupère la session enregistrée par Supabase dans le navigateur (sans réseau : la session gardée). */
 export async function chargerSession() {
-  const { data, error } = await sb.auth.getSession();
+  let data = null;
+  let error = null;
+  // Jeton expiré et pas d'internet : Supabase peut réessayer ~30 s avant de répondre. Au-delà de 6 s, la session
+  // gardée sur le téléphone suffit pour ouvrir l'appli (vente sans réseau) ; Supabase la renouvellera au retour du réseau.
+  const delai = new Promise((resolve) => setTimeout(() => resolve({ data: null, error: new Error('Network request failed (délai dépassé)') }), 6000));
+  try { ({ data, error } = await Promise.race([sb.auth.getSession(), delai])); } catch (err) { error = err; }
+  if ((error || !data?.session) && (error ? erreurReseau(error) : navigator.onLine === false)) {
+    const gardee = sessionGardee();
+    if (gardee) { etat.session = gardee; ouvertHorsLigne = true; return etat.session; }
+  }
   if (error) throw error;
   etat.session = data.session;
   return etat.session;
 }
+
+const cleBoutiques = (uid) => `yb_hl_boutiques_${uid}`;
 
 /** Charge les boutiques dont l'utilisateur est membre actif, puis réactive la dernière utilisée. */
 export async function chargerBoutiques() {
@@ -103,22 +138,30 @@ export async function chargerBoutiques() {
   etat.membre = null;
   const uid = utilisateur()?.id;
   if (!uid) return etat.boutiques;
-  etat.adminPlateforme = await verifierAdminPlateforme();
+  etat.adminPlateforme = ouvertHorsLigne ? false : await verifierAdminPlateforme();
 
-  const { data: membres, error } = await sb
-    .from('membres')
-    .select('id, boutique_id, role, nom, telephone, actif')
-    .eq('user_id', uid)
-    .eq('actif', true);
-  if (error) throw error;
+  let membres;
+  let boutiques;
+  try {
+    // Session reprise sans réseau : directement les boutiques gardées (une requête attendrait le réseau ~30 s).
+    if (ouvertHorsLigne && lireStockage(cleBoutiques(uid))) throw new Error('Failed to fetch (ouverture hors ligne)');
+    const res = await sb.from('membres').select('id, boutique_id, role, nom, telephone, actif').eq('user_id', uid).eq('actif', true);
+    if (res.error) throw res.error;
+    membres = res.data;
+    if (membres.length) {
+      const resB = await sb.from('boutiques').select(COLONNES_BOUTIQUE).in('id', membres.map((m) => m.boutique_id)).order('created_at');
+      if (resB.error) throw resB.error;
+      boutiques = resB.data;
+    } else boutiques = [];
+    ecrireStockage(cleBoutiques(uid), { membres, boutiques, le: new Date().toISOString() });
+  } catch (err) {
+    // Sans réseau : les boutiques gardées lors de la dernière connexion (vente hors connexion).
+    const gardees = erreurReseau(err) ? lireStockage(cleBoutiques(uid)) : null;
+    if (!gardees) throw err;
+    ({ membres, boutiques } = gardees);
+    ouvertHorsLigne = true;
+  }
   if (!membres.length) return etat.boutiques;
-
-  const { data: boutiques, error: erreurBoutiques } = await sb
-    .from('boutiques')
-    .select(COLONNES_BOUTIQUE)
-    .in('id', membres.map((m) => m.boutique_id))
-    .order('created_at');
-  if (erreurBoutiques) throw erreurBoutiques;
 
   etat.boutiques = boutiques.map((b) => ({ boutique: b, membre: membres.find((m) => m.boutique_id === b.id) }));
   if (etat.boutiques.length) {

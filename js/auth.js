@@ -7,6 +7,7 @@
 import { sb } from './supabase.js';
 import { etat, chargerBoutiques, viderEtat, chargerEntree, routeEntree, estDirection, sortirDeBoutique } from './state.js';
 import { naviguer } from './router.js';
+import { nbEnAttente } from './hors-ligne.js';
 import { chargerEtatPlateforme, chargerEtatLicence, controlesApresConnexion } from './plateforme.js';
 import {
   esc, icone, logoComplet, normaliserTelephone, messageErreur, boutonOccupe, lienWhatsApp, emailDepuisTelephone
@@ -186,6 +187,16 @@ export function afficherInscription(conteneur) {
 
 /** Ferme la session et revient à l'écran de connexion. */
 export async function deconnecter() {
+  // Ventes faites sans réseau pas encore envoyées : elles restent sur ce téléphone (et partiront à la prochaine
+  // connexion avec ce compte), mais on prévient avant.
+  const enAttente = nbEnAttente();
+  if (enAttente) {
+    const { confirmer } = await import('./utils.js');
+    const ok = await confirmer(`${enAttente} vente${enAttente > 1 ? 's' : ''} faite${enAttente > 1 ? 's' : ''} sans réseau n’${enAttente > 1 ? 'ont' : 'a'} pas encore été envoyée${enAttente > 1 ? 's' : ''}. `
+      + 'Elles restent sur ce téléphone et partiront quand vous vous reconnecterez ici avec ce compte. Se déconnecter quand même ?',
+      { libelleOk: 'Se déconnecter quand même', danger: true });
+    if (!ok) return;
+  }
   try {
     await sb.auth.signOut();
   } catch (err) {

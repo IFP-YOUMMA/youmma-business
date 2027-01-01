@@ -7,8 +7,14 @@
  * fichiers sont uniques (horodatage) : une image ne change jamais à la même adresse.
  * Jamais de cache pour l'API, l'authentification ni les buckets privés (adresses signées).
  * Les fichiers de ce site (même origine, GET) sont servis en « réseau d'abord ».
+ * Vente sans réseau : la bibliothèque Supabase (cdn.jsdelivr.net, version figée dans l'adresse, donc jamais modifiée)
+ * est gardée dans un cache à part (yb-bibliotheques) et servie « d'abord le cache » : l'appli s'ouvre sans réseau.
  */
-const VERSION_CACHE = 'yb-statique-v58';
+const VERSION_CACHE = 'yb-statique-v59';
+const CACHE_BIBLIOTHEQUES = 'yb-bibliotheques';
+/** Bibliothèques d'une autre origine gardées sur le téléphone (adresses à version figée, jamais modifiées). */
+const BIBLIOTHEQUES = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm'];
+const estBibliotheque = (url) => url.hostname === 'cdn.jsdelivr.net' && /^\/npm\/(@[a-z0-9-]+\/)?[a-z0-9.-]+@\d+\.\d+\.\d+\/\+esm$/.test(url.pathname);
 const CACHE_IMAGES = 'yb-images';
 const MAX_IMAGES = 400;
 
@@ -41,6 +47,7 @@ const FICHIERS_STATIQUES = [
   './js/commission-commun.js',
   './js/config.js',
   './js/depannage.js',
+  './js/hors-ligne.js',
   './js/direction/administration.js',
   './js/direction/commun.js',
   './js/direction/shell.js',
@@ -58,6 +65,23 @@ const FICHIERS_STATIQUES = [
   './js/state.js',
   './js/supabase.js',
   './js/utils.js',
+  // Vente sans réseau : la caisse, « Aujourd'hui », les ventes et le reçu, avec leurs modules (graphe statique).
+  './js/aujourdhui.js',
+  './js/caisse.js',
+  './js/chantiers-commun.js',
+  './js/clients-commun.js',
+  './js/documents/donnees.js',
+  './js/documents/lettres.js',
+  './js/documents/rendu.js',
+  './js/images/affichage.js',
+  './js/livraisons.js',
+  './js/onglets-vente.js',
+  './js/qr.js',
+  './js/recu.js',
+  './js/unites.js',
+  './js/variantes.js',
+  './js/vendor/qrcode.js',
+  './js/ventes.js',
   './img/logo/youmma-business-symbole.webp',
   './img/logo/youmma-business-logo.webp',
   './img/logo/youmma-business-logo-fond-fonce.webp',
@@ -85,6 +109,8 @@ self.addEventListener('install', (evenement) => {
       if (ancien) await cache.put(f, ancien); else aTelecharger.push(new Request(f, { cache: 'reload' }));
     }
     await cache.addAll(aTelecharger);
+    // Bibliothèque Supabase et ses modules : gardés pour ouvrir l'appli sans réseau (un échec ne bloque pas la mise à jour).
+    await garderBibliotheques().catch(() => {});
     await self.skipWaiting();
   })());
 });
@@ -110,6 +136,11 @@ self.addEventListener('fetch', (evenement) => {
   // Jamais le reste de Supabase (API, authentification, fichiers privés), jamais d'autre origine,
   // jamais autre chose que GET : le navigateur gère seul.
   if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
+  // Bibliothèque Supabase à version figée : d'abord le cache (ouverture de l'appli sans réseau).
+  if (requete.method === 'GET' && estBibliotheque(url)) {
+    evenement.respondWith(bibliotheque(requete));
+    return;
+  }
   // Détourage (11 Mo de moteur + 4,4 Mo de modèle) : jamais dans le cache statique. Le worker garde
   // le modèle dans son propre cache après le premier téléchargement ; le reste passe par le cache HTTP.
   if (/\/(models\/|js\/vendor\/onnxruntime\/|js\/detourage-worker\.js)/.test(url.pathname)) return;
@@ -129,6 +160,39 @@ self.addEventListener('fetch', (evenement) => {
       .catch(() => caches.match(requete).then((enCache) => enCache || repli(requete, url)))
   );
 });
+
+/** Module de la bibliothèque : depuis le cache s'il y est ; sinon téléchargé puis gardé. */
+async function bibliotheque(requete) {
+  const cache = await caches.open(CACHE_BIBLIOTHEQUES);
+  const enCache = await cache.match(requete.url);
+  if (enCache) return enCache;
+  const reponse = await fetch(requete);
+  if (reponse.ok) await cache.put(requete.url, reponse.clone());
+  return reponse;
+}
+
+/** Télécharge la bibliothèque et les modules qu'elle importe (« from "/npm/…@version/+esm" »), s'ils manquent. */
+async function garderBibliotheques() {
+  const cache = await caches.open(CACHE_BIBLIOTHEQUES);
+  const aVoir = [...BIBLIOTHEQUES];
+  const vus = new Set();
+  while (aVoir.length) {
+    const adresse = aVoir.shift();
+    if (vus.has(adresse)) continue;
+    vus.add(adresse);
+    let reponse = await cache.match(adresse);
+    if (!reponse) {
+      reponse = await fetch(adresse, { mode: 'cors', credentials: 'omit' });
+      if (!reponse.ok) continue;
+      await cache.put(adresse, reponse.clone());
+    }
+    const texte = await reponse.text();
+    for (const m of texte.matchAll(/(?:from|import)\s*"(\/npm\/[^"]+\/\+esm)"/g)) {
+      const suivante = new URL(m[1], 'https://cdn.jsdelivr.net').href;
+      if (estBibliotheque(new URL(suivante))) aVoir.push(suivante);
+    }
+  }
+}
 
 /** Image publique : servie depuis le cache si possible ; sinon téléchargée (CORS) puis gardée. */
 async function imagePublique(requete) {

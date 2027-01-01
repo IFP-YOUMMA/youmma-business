@@ -17,7 +17,10 @@ import { lienVerification } from './documents/rendu.js';
 
 /** Réglages des documents (en cache) ; en cas d'échec, le ticket garde sa présentation simple. */
 async function reglagesTicket() {
-  try { return await chargerReglages(etat.boutique.id); } catch { return {}; }
+  try { return await chargerReglages(etat.boutique.id); } catch {
+    // Sans réseau : réglages gardés sur le téléphone par la caisse (en-tête de la boutique sur le reçu).
+    try { return JSON.parse(localStorage.getItem(`yb_hl_photo_${etat.boutique.id}`))?.reglages || {}; } catch { return {}; }
+  }
 }
 
 /** En-tête commun : nom affiché, slogan, adresse, téléphones, RCCM/NIF de la boutique active. */

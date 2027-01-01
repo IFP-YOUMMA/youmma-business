@@ -8,7 +8,7 @@
  *  - mot de passe provisoire (mon_mdp_temporaire) : écran obligatoire « Choisissez votre mot de passe ».
  */
 import { sb } from './supabase.js';
-import { etat, peut } from './state.js';
+import { etat, peut, ouvertHorsLigne } from './state.js';
 import { esc, icone, logoComplet, formatDate, boutonOccupe, messageErreur, toast, lireStockage, ecrireStockage } from './utils.js';
 
 const premiere = (r) => (Array.isArray(r) ? r[0] : r) || null;
@@ -19,6 +19,7 @@ const LONGUEUR_MIN_MDP = 6;
    ========================================================================= */
 
 export async function chargerEtatPlateforme() {
+  if (ouvertHorsLigne) { etat.plateforme = etat.plateforme || {}; return etat.plateforme; } // ouverture sans réseau
   try {
     const { data, error } = await sb.rpc('etat_plateforme');
     if (error) throw error;
@@ -62,6 +63,7 @@ export function afficherMaintenance(conteneur, { continuer = null } = {}) {
    ========================================================================= */
 
 export async function mdpTemporaireExige() {
+  if (ouvertHorsLigne) return false; // ouverture sans réseau : vérifié à la prochaine ouverture avec réseau
   try {
     const { data, error } = await sb.rpc('mon_mdp_temporaire');
     if (error) throw error;
@@ -139,6 +141,8 @@ export async function controlesApresConnexion(continuer) {
 
 export async function chargerEtatLicence(boutique = etat.boutique) {
   if (!boutique) return null;
+  // Ouverture sans réseau : la licence est calculée avec les dates de la boutique gardées sur le téléphone.
+  if (ouvertHorsLigne) { appliquerLectureSeule(); return etat.licence; }
   try {
     const { data, error } = await sb.rpc('etat_licence', { p_boutique: boutique.id });
     if (error) throw error;

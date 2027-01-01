@@ -6,6 +6,7 @@
 import { etat, infosLicence, choisirBoutique, peut, estDirection, enDepannage } from './state.js';
 import { naviguer } from './router.js';
 import { deconnecter } from './auth.js';
+import { brancherBandeau, demarrerSynchro } from './hors-ligne.js';
 import { majCreditSmsAffiche } from './sms.js';
 import { demarrerSurveillanceCommandes, verifierCommandes } from './alertes-commandes.js';
 import { bandeauLicenceHTML, bandeauMaintenanceHTML, appliquerLectureSeule, afficherAnnonces, chargerEtatLicence } from './plateforme.js';
@@ -163,6 +164,7 @@ function construireShell() {
             <span class="entete-mobile-sous">${esc(descriptionBoutique(b))}${licence.joursRestants !== null && licence.joursRestants <= 15 ? ` · ${esc(licence.formule)} ${licence.joursRestants} j` : ''}</span>
           </div>
         </header>
+        <div data-zone="bandeau-hors-ligne"></div>
         <div data-zone="bandeau-depannage"></div>
         <div data-zone="bandeau-plateforme">${bandeauMaintenanceHTML()}</div>
         <div data-zone="bandeau-licence">${bandeauLicenceHTML()}</div>
@@ -180,6 +182,9 @@ function construireShell() {
 
   const shell = app.querySelector('.shell');
   brancherShell(shell);
+  // Vente sans réseau : compteur des ventes pas encore envoyées, envoi automatique au retour du réseau.
+  brancherBandeau(shell.querySelector('[data-zone="bandeau-hors-ligne"]'));
+  demarrerSynchro();
   if (aModule('messages')) majCreditSmsAffiche(); // badge du menu et bandeau « crédit bas » (gérant / propriétaire)
   if (aModule('boutique_en_ligne')) demarrerSurveillanceCommandes(); // badge « Boutique en ligne » + toast et son à chaque nouvelle commande
   majBadgeDevis();                // pastille « Devis » (devis en attente)

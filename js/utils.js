@@ -307,6 +307,8 @@ const MESSAGES_METIER = {
   CAISSE_MOTIF_REQUIS: 'Indiquez le motif.',
   CAISSE_MONTANT_INVALIDE: 'Montant invalide.',
   ENTREE_MONTANT_INVALIDE: 'Montant invalide.',
+  VENTE_SANS_IDENTIFIANT: 'Vente sans identifiant : mettez l’application à jour puis réessayez.',
+  PRIX_INVALIDE: 'Un prix de la vente est invalide.',
   ENTREE_MODE_INVALIDE: 'Choisissez Espèces, Orange Money ou MTN MoMo.',
   ENTREE_MOTIF_REQUIS: 'Indiquez le motif.',
   ENTREE_DEJA_ANNULEE: 'Cette entrée est déjà annulée.',

@@ -3,7 +3,7 @@
  * protections d'accès (connexion, boutique) et enregistrement du service worker.
  */
 import { sb, configurationValide } from './supabase.js';
-import { etat, chargerSession, chargerBoutiques, viderEtat, peut, chargerEntree, estDirection, routeEntree, dansBoutique, sortirDeBoutique } from './state.js';
+import { etat, chargerSession, chargerBoutiques, viderEtat, peut, chargerEntree, estDirection, routeEntree, dansBoutique, sortirDeBoutique, ouvertHorsLigne } from './state.js';
 import { preparerDirection } from './direction/shell.js';
 import { OUTILS, routeOutil } from './direction/administration.js';
 import { demarrerRouteur, lireRoute, naviguer } from './router.js';
@@ -268,8 +268,13 @@ function resoudre() {
   }
   // Modules de la boutique : connus avant d'afficher un écran (copie locale immédiate, sinon réseau).
   if (!route.publique && !route.horsShell && etat.boutique && !modulesPour(etat.boutique.id)) {
-    chargerModules(etat.boutique.id, { annoncer: false }).then(() => resoudre());
-    return undefined;
+    const chargement = chargerModules(etat.boutique.id, { annoncer: false });
+    // Sans réseau, la copie locale (posée par chargerModules avant d'appeler le réseau) suffit : on n'attend pas un
+    // réseau qui peut ne pas répondre (vente sans réseau). Avec réseau, ou sans copie : on attend la réponse.
+    if (!modulesPour(etat.boutique.id) || !(ouvertHorsLigne || navigator.onLine === false)) {
+      chargement.then(() => resoudre());
+      return undefined;
+    }
   }
   // Boutique de logistique : « Aujourd'hui » devient celui du transit (sans message).
   if (!route.publique && !route.horsShell && etat.boutique && estLogistique() && nom === 'aujourdhui') return naviguer('transit', { remplacer: true });

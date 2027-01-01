@@ -67,6 +67,22 @@ function badgeVente(vente) {
   return `<span class="badge-paiement" style="background:${m.fond};color:${m.encre}">${esc(courtMode(vente.mode_paiement))}</span>`;
 }
 
+/** Vente faite sans réseau (envoyée plus tard) : étiquette, avec un point d'alerte si le patron doit regarder. */
+function tagHorsLigne(v) {
+  if (!v.hors_ligne) return '';
+  const n = Array.isArray(v.alertes) ? v.alertes.length : 0;
+  return ` <span class="tag-hors-ligne${n ? ' avec-alerte' : ''}" title="Vente faite sans réseau${n ? ' — à vérifier' : ''}">Hors connexion${n ? ' ⚠' : ''}</span>`;
+}
+
+/** Texte clair d'une alerte de vente hors connexion. */
+function texteAlerte(a) {
+  if (a.type === 'stock_insuffisant') return `Stock insuffisant pour « ${a.article} » : ${formatNombre(a.quantite)} vendu${Number(a.quantite) > 1 ? 's' : ''}, il n’en restait que ${formatNombre(a.stock_avant)} au moment de l’envoi. Vérifiez le stock.`;
+  if (a.type === 'prix_different') return `« ${a.article} » vendu ${formatGNF(a.prix_applique)} au lieu de ${formatGNF(a.prix_catalogue)} (prix du téléphone pas à jour ?).`;
+  if (a.type === 'heure_corrigee') return 'L’heure du téléphone était dans le futur : l’heure de réception a été utilisée.';
+  if (a.type === 'vente_ancienne') return 'Vente de plus de 60 jours, envoyée très tard.';
+  return String(a.type || 'Alerte');
+}
+
 /** Point d'entrée des routes #/ventes et #/ventes/<id>. */
 export function afficherVentes(conteneur, params) {
   const idDemande = params.get('id');
@@ -108,6 +124,7 @@ function afficherHistorique(conteneur, idSelection, params = null) {
     vendeur: '',
     recherche: '',
     annulees: demande.annulees,
+    horsLigne: params?.get('hors_ligne') === '1',
     ventes: [],
     affichees: TAILLE_PAGE,
     selection: idSelection,
@@ -155,6 +172,10 @@ function afficherHistorique(conteneur, idSelection, params = null) {
           <input type="checkbox" id="filtre-annulees" ${s.annulees ? 'checked' : ''}>
           Afficher les ventes annulées
         </label>
+        <label class="filtre-case">
+          <input type="checkbox" id="filtre-hors-ligne" ${s.horsLigne ? 'checked' : ''}>
+          Seulement les ventes faites hors connexion
+        </label>
       </div>
       <div class="dates-perso" data-zone="dates" ${s.periode === 'choix' ? '' : 'hidden'}>
         <div class="champ"><label for="ventes-du">Du</label><input id="ventes-du" class="input" type="date" max="${aujourdhui}" value="${s.du}"></div>
@@ -188,6 +209,7 @@ function afficherHistorique(conteneur, idSelection, params = null) {
     const chiffres = s.recherche.replace(/\D/g, '');
     const vendeur = s.vendeur ? s.refs.membres.find((m) => m.id === s.vendeur) : null;
     return s.ventes.filter((v) => (inclureAnnulees || v.statut === 'validee')
+      && (!s.horsLigne || v.hors_ligne)
       && (!s.mode || v.mode_paiement === s.mode)
       && (!vendeur || v.vendeur_id === vendeur.id || v.vendeur_id === vendeur.user_id)
       && (!q
@@ -234,7 +256,7 @@ function afficherHistorique(conteneur, idSelection, params = null) {
           <button type="button" class="ligne-vente ${choisie ? 'selectionnee' : ''}" data-vente="${esc(v.id)}" ${choisie ? 'aria-current="true"' : ''}>
             <span class="lv-numero">${esc(formatNumeroVente(v.numero))}</span>
             <span class="lv-date">${esc(dateCourte(v.created_at))}</span>
-            <span class="lv-client">${esc(nomClient(v))}${v.commande_web_id ? ' <span class="tag-en-ligne">En ligne</span>' : ''}</span>
+            <span class="lv-client">${esc(nomClient(v))}${v.commande_web_id ? ' <span class="tag-en-ligne">En ligne</span>' : ''}${tagHorsLigne(v)}</span>
             <span class="lv-paiement">${badgeVente(v)}</span>
             <span class="lv-vendeur">${esc(vendeur ? prenom(vendeur.nom) : '—')}</span>
             <span class="lv-montant ${v.statut === 'annulee' ? 'annule' : ''}">${formatGNF(v.total)}</span>
@@ -297,7 +319,7 @@ function afficherHistorique(conteneur, idSelection, params = null) {
       const [ventes, refs] = await Promise.all([
         chargerParLots((debut, fin) => {
           let requete = sb.from('ventes')
-            .select('id, numero, created_at, client_id, vendeur_id, mode_paiement, total, statut, commande_web_id')
+            .select('id, numero, created_at, client_id, vendeur_id, mode_paiement, total, statut, commande_web_id, hors_ligne, alertes')
             .eq('boutique_id', boutique.id)
             .gte('created_at', `${du}T00:00:00Z`) // Conakry = UTC
             .lt('created_at', `${decalerDate(au, 1)}T00:00:00Z`);
@@ -358,6 +380,7 @@ function afficherHistorique(conteneur, idSelection, params = null) {
   conteneur.querySelector('#filtre-mode').addEventListener('change', (e) => { s.mode = e.target.value; rafraichirFiltres(); });
   zone('vendeurs').addEventListener('change', (e) => { s.vendeur = e.target.value; rafraichirFiltres(); });
   conteneur.querySelector('#filtre-annulees').addEventListener('change', (e) => { s.annulees = e.target.checked; rafraichirFiltres(); });
+  conteneur.querySelector('#filtre-hors-ligne').addEventListener('change', (e) => { s.horsLigne = e.target.checked; rafraichirFiltres(); });
   zone('dates').addEventListener('change', () => {
     const du = conteneur.querySelector('#ventes-du');
     const au = conteneur.querySelector('#ventes-au');
@@ -406,7 +429,7 @@ async function monterDetail(zone, idVente, { mode, refsPromesse, onMaj }) {
   try {
     const [venteRes, lignesRes, references] = await Promise.all([
       sb.from('ventes')
-        .select('id, numero, created_at, client_id, vendeur_id, type_prix, sous_total, remise, total, mode_paiement, echeance, statut, chantier_id, frais_livraison, commande_web_id')
+        .select('id, numero, created_at, client_id, vendeur_id, type_prix, sous_total, remise, total, mode_paiement, echeance, statut, chantier_id, frais_livraison, commande_web_id, hors_ligne, recue_le, alertes')
         .eq('boutique_id', boutique.id).eq('id', idVente).maybeSingle(),
       sb.from('ventes_lignes').select('produit_id, nom_produit, unite, quantite, prix_unitaire, total, facteur, quantite_base').eq('vente_id', idVente),
       refsPromesse
@@ -478,6 +501,10 @@ async function monterDetail(zone, idVente, { mode, refsPromesse, onMaj }) {
         </div>
 
         ${annulee ? `<p class="bandeau-annulee">${icone('alerte', 16, 2)} Vente annulée</p>` : ''}
+        ${vente.hors_ligne ? `<div class="bandeau-vente-hors-ligne">
+          <p>${icone('horloge', 16, 2)} Vente faite sans réseau${vente.recue_le ? `, reçue par le serveur le ${esc(formatDate(vente.recue_le, 'complet'))}` : ''}.${vente.mode_paiement === 'credit' ? ' <strong>Vente à crédit</strong> : vérifiez la dette du client.' : ''}</p>
+          ${(vente.alertes || []).map((a) => `<p class="alerte-hl">${icone('alerte', 14, 2)} ${esc(texteAlerte(a))}</p>`).join('')}
+        </div>` : ''}
 
         ${chantier ? `
           <a class="client-bouton lien-chantier-vente" href="#/chantiers/${encodeURIComponent(chantier.id)}">

@@ -64,6 +64,7 @@ export function afficherAujourdhui(conteneur) {
             <section class="carte auj-ventes" data-zone="ventes" aria-label="Dernières ventes"><span class="squelette" style="height:180px"></span></section>
           </div>
           <div class="auj-droite">
+            <section class="carte auj-hors-ligne" data-zone="hors-ligne" hidden></section>
             <section class="carte auj-afaire" data-zone="afaire" aria-label="À faire aujourd'hui"><span class="squelette" style="height:160px"></span></section>
             <section class="carte auj-affiche" data-zone="affiche" hidden></section>
             <section class="carte auj-paiements" data-zone="paiements" aria-label="Modes de paiement"></section>
@@ -248,6 +249,28 @@ export function afficherAujourdhui(conteneur) {
     return ventes;
   }
 
+  /**
+   * Patron et gérant : ventes faites sans réseau ces 7 derniers jours (envoyées plus tard), surtout les crédits,
+   * et celles à vérifier (stock insuffisant, prix différent du catalogue…).
+   */
+  async function chargerHorsLigne() {
+    if (vendeur) return;
+    const depuis = new Date(Date.now() - 7 * 86400000).toISOString();
+    const { data, error } = await sb.from('ventes').select('id, mode_paiement, total, alertes')
+      .eq('boutique_id', boutique.id).eq('statut', 'validee').eq('hors_ligne', true).gte('created_at', depuis);
+    const z = zone('hors-ligne');
+    if (error || !z?.isConnected || !data?.length) return;
+    const credits = data.filter((v) => v.mode_paiement === 'credit');
+    const aVerifier = data.filter((v) => Array.isArray(v.alertes) && v.alertes.length).length;
+    z.hidden = false;
+    z.innerHTML = `
+      <div class="auj-carte-entete"><h2>${icone('horloge', 16, 2)} Ventes hors connexion (7 jours)</h2></div>
+      <p><strong>${data.length}</strong> vente${data.length > 1 ? 's' : ''} faite${data.length > 1 ? 's' : ''} sans réseau · ${formatNombre(data.reduce((t, v) => t + n(v.total), 0))} GNF</p>
+      ${credits.length ? `<p class="auj-hl-credit">Dont <strong>${credits.length} à crédit</strong> · ${formatNombre(credits.reduce((t, v) => t + n(v.total), 0))} GNF</p>` : ''}
+      ${aVerifier ? `<p class="auj-hl-alerte">${icone('alerte', 14, 2)} ${aVerifier} à vérifier (stock ou prix)</p>` : ''}
+      <a class="auj-lien" href="#/ventes?periode=7j&hors_ligne=1">Voir ces ventes ›</a>`;
+  }
+
   /** Vendeur : total et nombre de ses ventes du jour (carte « Mes ventes du jour »). */
   async function mesVentesDuJour() {
     const uid = utilisateur()?.id;
@@ -256,6 +279,7 @@ export function afficherAujourdhui(conteneur) {
     return { total: (data || []).reduce((t, v) => t + n(v.total), 0), nb: (data || []).length };
   }
 
+  chargerHorsLigne().catch(() => {});
   (async () => {
     const [res, mes] = await Promise.all([
       sb.rpc('stats_aujourdhui', { p_boutique: boutique.id }),
@@ -264,7 +288,7 @@ export function afficherAujourdhui(conteneur) {
     ]);
     if (!conteneur.isConnected) return;
     if (res.error) {
-      zone('kpis').innerHTML = '<p class="bloc-erreur">Impossible de charger les chiffres du jour. Vérifiez votre connexion.</p>';
+      zone('kpis').innerHTML = '<p class="bloc-erreur">Impossible de charger les chiffres du jour. Vérifiez votre connexion. <a href="#/caisse?vendre=1">Vous pouvez quand même vendre ›</a></p>';
       ['graphique', 'afaire'].forEach((z) => { zone(z).innerHTML = ''; });
       return;
     }
