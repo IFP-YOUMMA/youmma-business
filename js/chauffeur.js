@@ -5,7 +5,7 @@
  * sans dépendance (images/traitement.js). Tout passe par les RPC publiques livraison_par_jeton et
  * signer_livraison ; la photo du bon va dans le bucket privé « bons » (dossier de la boutique).
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { normaliserTelephone, formatTelephoneLocal } from './lib/telephone.js';
 import { chargerCanvas, redimensionner, encoder } from './images/traitement.js';

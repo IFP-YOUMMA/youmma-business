@@ -12,7 +12,7 @@
  * Jamais de paiement en ligne, jamais de coordonnées du vendeur, jamais le téléphone d'un client venu de la base.
  * Aucune invitation à installer à l'ouverture ; seulement après une commande confirmée (installation.js).
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { normaliserTelephone, formatTelephone } from './lib/telephone.js';
 

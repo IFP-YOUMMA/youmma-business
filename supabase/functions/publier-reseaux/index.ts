@@ -13,7 +13,7 @@
 //
 // Secrets : aucun ici. Les jetons des pages viennent de la base (prendre_publications, clé service_role).
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const TIKTOK = 'https://open.tiktokapis.com/v2';

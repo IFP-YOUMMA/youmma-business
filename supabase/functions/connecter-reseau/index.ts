@@ -20,7 +20,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase.
 // Déploiement : supabase functions deploy connecter-reseau --no-verify-jwt (le retour de Meta/TikTok n'a pas de JWT ;
 // la fonction vérifie elle-même le JWT pour l'action « debut »).
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const SCOPES_META = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish,business_management';

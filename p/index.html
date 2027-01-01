@@ -40,7 +40,7 @@
     // son seau, dossier sessions/<jeton>/ : la bascule dans « colis » (public, elle s'affiche sur le suivi), le contenu dans
     // « bons » (privé : l'intérieur du carton ne doit jamais être public). Puis deposer_photo_session(p_jeton, p_quoi, p_chemin)
     // prévient l'ordinateur, avec le chemin préfixé du seau (« colis/sessions/… », « bons/sessions/… »).
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../js/config.js';
     import { chargerCanvas, redimensionner, encoder } from '../js/images/traitement.js';
 

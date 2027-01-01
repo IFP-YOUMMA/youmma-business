@@ -20,7 +20,7 @@
  * Tailles & couleurs : produit.variantes = { tailles, couleurs, cases: [{ id, t, c, dispo, dernier, prix }] } ;
  * une ligne de panier par case (clé « produit|case ») ; passer_commande_web reçoit variante_id.
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { normaliserTelephone } from './lib/telephone.js';
 

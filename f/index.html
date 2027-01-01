@@ -60,7 +60,7 @@
   <script type="module">
     // releve_fournisseur(p_jeton) : lecture publique du relevé d'un vendeur du marché, sans compte.
     // Aucun montant calculé ici : chaque chiffre est celui de la base, dans la monnaie du vendeur.
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../js/config.js';
 
     const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

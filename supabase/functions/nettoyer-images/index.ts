@@ -12,7 +12,7 @@
 // Réponse : { supprimes, octets }.
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase : AUCUNE valeur secrète
 // n'est écrite dans ce fichier.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 
 const ORIGINES = ['https://ifp-youmma.github.io'];
 const BUCKETS_AUTORISES = ['produits', 'documents'];

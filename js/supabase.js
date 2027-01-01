@@ -1,7 +1,7 @@
 /**
  * supabase.js — Crée et exporte le client Supabase unique de l'application (`sb`).
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 /** Vrai si config.js a été rempli (sinon l'appli affiche un écran d'aide). */

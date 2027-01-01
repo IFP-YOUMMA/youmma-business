@@ -5,7 +5,7 @@
  * Page indépendante de l'appli : aucun module de l'appli n'est chargé (seulement config.js). Le visiteur
  * n'est jamais connecté : tout passe par la RPC publique verifier_document (client masqué côté serveur).
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { normaliserTelephone, formatTelephoneLocal } from './lib/telephone.js';
 

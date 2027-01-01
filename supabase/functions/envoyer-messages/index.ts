@@ -11,7 +11,7 @@
 // Secrets (Edge Functions → Secrets) : NIMBA_SID, NIMBA_TOKEN, NIMBA_SENDER.
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase.
 // AUCUNE valeur secrète ne doit être écrite dans ce fichier.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 
 const URL_NIMBA = 'https://api.nimbasms.com/v1/messages';
 const EXPEDITEUR_PAR_DEFAUT = 'YOUMMA JOBS'; // nom d'expéditeur de YOUMMA JOBS (si NIMBA_SENDER est absent)

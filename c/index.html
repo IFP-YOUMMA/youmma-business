@@ -91,7 +91,7 @@
     // Lecture seule par les fonctions publiques suivi_colis(p_jeton) et suivi_par_numero(p_numero, p_tel4).
     // Les noms renvoyés sont déjà masqués par la base et a_payer est déjà écrit avec sa monnaie (« 1 421 000 GNF ») :
     // on affiche tel quel. Seule la photo de la bascule existe ici ; celle du contenu n'est jamais publique.
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm';
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../js/config.js';
 
     const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
