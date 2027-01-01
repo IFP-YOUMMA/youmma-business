@@ -16,7 +16,7 @@ import { vignetteProduit } from './images/affichage.js';
 import { aModule, vocab, unArticle } from './modules.js';
 import { chargerModes, modesConnus, libelleMode, courtMode, apparenceMode } from './modes-paiement.js';
 import { ongletsVenteHTML } from './onglets-vente.js';
-import { etatCaisse, explicationEnAttente } from './caisse-jour.js';
+import { etatCaisse, explicationEnAttente, CLOTURE_ACTIVE } from './caisse-jour.js';
 import { vehiculesActifs, creerLivraisonVente, ouvrirOrganiserLivraison } from './livraisons.js';
 import { chargerUnitesArticles, ouvrirChoixUnite, prixUnite, quantiteEnUnite, completerLignesBase } from './unites.js';
 import { aVariantes, ouvrirChoixVariante, chercherVarianteParCode, chargerVariantes, oublierVariantes, nomAvecVariante, libelleVariante } from './variantes.js';
@@ -1424,6 +1424,7 @@ export function afficherCaisse(conteneur, params) {
 
   /** Clôture de caisse : vendre reste possible sans caisse ouverte, mais l'application le rappelle. */
   async function rappelCaisse() {
+    if (!CLOTURE_ACTIVE) return; // clôture mise de côté : pas de rappel
     const zoneRappel = conteneur.querySelector('[data-zone="rappel-caisse"]');
     let e = null;
     try { e = await etatCaisse(boutique.id); } catch { return; }

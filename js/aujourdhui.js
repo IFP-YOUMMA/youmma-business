@@ -13,6 +13,7 @@ import { etat, estGerant, estProprietaire, utilisateur } from './state.js';
 import { naviguer } from './router.js';
 import { aModule, moduleVisible } from './modules.js';
 import { courtMode, apparenceMode, modesConnus } from './modes-paiement.js';
+import { CLOTURE_ACTIVE } from './caisse-jour.js';
 import {
   esc, icone, capitaliser, initiales, formatNombre, formatGNF, formatMillions, formatDate, formatNumeroVente, dateISO
 } from './utils.js';
@@ -98,7 +99,7 @@ export function afficherAujourdhui(conteneur) {
     const cartes = [
       carte({ libelle: 'Ventes du jour', valeur: gnf(s.ventes_jour), extra: courbe(jours), sous: `Hier : ${formatGNF(s.ventes_hier)}`, classe: 'auj-kpi-ventes' }),
       // « Espèces attendues » : le serveur ne l'envoie qu'au gérant et au propriétaire (le vendeur compte la caisse à l'aveugle).
-      ...(s.especes_attendues === null || s.especes_attendues === undefined ? [] : [carte({ libelle: 'Espèces attendues en caisse', valeur: gnf(especes),
+      ...(!CLOTURE_ACTIVE || s.especes_attendues === null || s.especes_attendues === undefined ? [] : [carte({ libelle: 'Espèces attendues en caisse', valeur: gnf(especes),
         sous: especes <= 0 ? 'Rien à remettre ce soir' : depenses ? `À remettre ce soir, après les dépenses du jour payées en espèces` : 'À remettre ce soir' })]),
       carte({ libelle: 'À encaisser', valeur: gnf(s.a_encaisser), sous: sousEncaisser })
     ];

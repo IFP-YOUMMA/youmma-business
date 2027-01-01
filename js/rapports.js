@@ -1,7 +1,7 @@
 /**
  * rapports.js — Page Rapports (maquette Rapports.dc.html), gérant / propriétaire uniquement.
  *
- * Une seule requête : la fonction serveur rapport_periode(p_boutique, p_debut, p_fin, p_pas),
+ * Onglet « Jour » : le Bilan du jour (bilan.js). Autres périodes : une seule requête, la fonction serveur rapport_periode(p_boutique, p_debut, p_fin, p_pas),
  * avec p_debut inclus et p_fin exclu. Export CSV (Excel) et impression A4.
  */
 import { sb } from './supabase.js';
@@ -12,9 +12,10 @@ import {
   formatDate, dateISO, decalerDate, bornesPeriode, logoSymbole
 } from './utils.js';
 import { courtMode, apparenceMode, modesConnus } from './modes-paiement.js';
+import { afficherBilan } from './bilan.js';
 
 const PERIODES = [
-  ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['moisDernier', 'Mois dernier'], ['annee', 'Cette année'], ['choix', 'Choisir…']
+  ['jour', 'Jour'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['moisDernier', 'Mois dernier'], ['annee', 'Cette année'], ['choix', 'Choisir…']
 ];
 const TITRES_EVOLUTION = { jour: 'Ventes et dépenses par jour', semaine: 'Ventes et dépenses par semaine', mois: 'Ventes et dépenses par mois' };
 const TRIS = [['ca', 'Chiffre d’affaires'], ['marge', 'Marge'], ['quantite', 'Quantité']];
@@ -77,7 +78,7 @@ function taux(part, total) {
 export function afficherRapports(conteneur) {
   const boutique = etat.boutique;
   const aujourdhui = dateISO();
-  const s = { periode: 'mois', du: aujourdhui, au: aujourdhui, rapport: null, tri: 'ca', jeton: 0 };
+  const s = { periode: 'jour', du: aujourdhui, au: aujourdhui, rapport: null, tri: 'ca', jeton: 0 };
   const zone = (nom) => conteneur.querySelector(`[data-zone="${nom}"]`);
 
   function bornes() {
@@ -326,6 +327,19 @@ export function afficherRapports(conteneur) {
   /* ---------------- Données */
 
   async function charger() {
+    // « Jour » : le Bilan du jour (calcul serveur bilan_jour), avec ses propres boutons d'impression et de partage.
+    const jour = s.periode === 'jour';
+    conteneur.querySelectorAll('[data-action="exporter"], [data-action="imprimer"]').forEach((b) => { b.hidden = jour; });
+    if (jour) {
+      ++s.jeton;
+      s.rapport = null;
+      zone('sous-titre').textContent = 'Bilan du jour';
+      zone('dates').hidden = true;
+      // Nouveau conteneur à chaque fois : les écouteurs du bilan précédent partent avec l'ancien.
+      zone('contenu').innerHTML = '<div></div>';
+      afficherBilan(zone('contenu').firstElementChild);
+      return;
+    }
     const { du, au } = bornes();
     const jeton = ++s.jeton;
     zone('sous-titre').textContent = libellePeriode();

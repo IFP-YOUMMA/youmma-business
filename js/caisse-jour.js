@@ -7,6 +7,13 @@
  */
 import { sb } from './supabase.js';
 
+/**
+ * Clôture de caisse MISE DE CÔTÉ (décision du propriétaire, 01/01/2027) : le Bilan du jour la remplace dans l'usage
+ * normal. Onglet « Clôture », rappel « caisse non ouverte » et carte « Espèces attendues » masqués ; le code, les
+ * tables et les données restent. Pour la réactiver : passer à true.
+ */
+export const CLOTURE_ACTIVE = false;
+
 const cache = new Map(); // boutique → { etat, quand }
 const DUREE_CACHE = 60000;
 
@@ -36,6 +43,7 @@ const verifiees = new Set();
  * explication, on y retourne. Une seule fois par boutique et par ouverture de l'application.
  */
 export async function verifierExplicationAuDemarrage(boutiqueId, naviguerVers) {
+  if (!CLOTURE_ACTIVE) return;
   if (verifiees.has(boutiqueId)) return;
   verifiees.add(boutiqueId);
   try {

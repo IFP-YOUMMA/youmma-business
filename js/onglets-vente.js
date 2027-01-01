@@ -4,6 +4,7 @@
  * entrées et sorties, comptage et clôture de la caisse du jour).
  */
 import { aModule } from './modules.js';
+import { CLOTURE_ACTIVE } from './caisse-jour.js';
 
 /** Pastilles d'onglets ; `sombre` pour l'en-tête vert foncé de la caisse. */
 export function ongletsVenteHTML(actif, { sombre = false } = {}) {
@@ -11,7 +12,7 @@ export function ongletsVenteHTML(actif, { sombre = false } = {}) {
     ['caisse', 'Caisse', '#/caisse'],
     ['ventes', 'Ventes', '#/ventes'],
     ...(aModule('livraisons') ? [['livraisons', 'Livraisons', '#/ventes?onglet=livraisons']] : []),
-    ['cloture', 'Clôture', '#/cloture']
+    ...(CLOTURE_ACTIVE ? [['cloture', 'Clôture', '#/cloture']] : [])
   ];
   return `
     <nav class="onglets-pastilles onglets-vente ${sombre ? 'onglets-pastilles-sombre' : ''}" aria-label="Caisse & ventes">
