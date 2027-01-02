@@ -10,3 +10,6 @@ tests-affiches/
 tests-colis/
 tests-transit/
 tests-console/
+
+# Dossier temporaire du CLI Supabase
+supabase/.temp/
