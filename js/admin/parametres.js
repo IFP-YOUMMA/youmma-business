@@ -57,6 +57,11 @@ export function afficherParametres(conteneur, { majCompteurs, params }) {
             <div class="champ"><label for="par-${cle}">${esc(libelle)}</label>
               <input id="par-${cle}" name="${cle}" class="input" type="${['nombre', 'go', 'mo', 'pct'].includes(type) ? 'number' : type === 'tel' ? 'tel' : 'text'}" ${type === 'nombre' || type === 'mo' ? 'min="0" step="1"' : type === 'go' ? 'min="0.1" step="0.1"' : type === 'pct' ? 'min="10" max="99" step="1"' : ''} ${cle === 'expediteur_sms' ? 'maxlength="11"' : ''} value="${esc(valeurAffichee(cle, p[cle]))}" ${lecture ? 'readonly' : ''}></div>`).join('')}
         </div>
+        <div class="adm-paiement-en-ligne" ${'paiement_en_ligne_boutiques' in p ? '' : 'hidden'}>
+          <label class="case-option"><input type="checkbox" name="paiement_toutes" ${p.paiement_en_ligne_boutiques === 'toutes' ? 'checked' : ''} ${lecture ? 'disabled' : ''}> <strong>Paiement en ligne (ChapChap Pay) ouvert à toutes les boutiques</strong> (à cocher seulement après le passage à la clé de production)</label>
+          <div class="champ" data-zone="boutiques-test" ${p.paiement_en_ligne_boutiques === 'toutes' ? 'hidden' : ''}><label for="par-boutiques-test">Sinon, boutiques autorisées (mode test) : identifiants séparés par des virgules</label>
+            <textarea id="par-boutiques-test" name="paiement_boutiques" class="input" rows="2" ${lecture ? 'readonly' : ''}>${esc(Array.isArray(p.paiement_en_ligne_boutiques) ? p.paiement_en_ligne_boutiques.join(', ') : '')}</textarea></div>
+        </div>
         <div class="adm-maintenance ${p.maintenance ? 'active' : ''}">
           <label class="case-option"><input type="checkbox" name="maintenance" ${p.maintenance ? 'checked' : ''} ${lecture ? 'disabled' : ''}> <strong>Mode maintenance</strong> (les boutiques voient un écran de maintenance ; l’équipe YOUMMA peut continuer)</label>
           <div class="champ"><label for="par-message">Message affiché aux boutiques</label>
@@ -99,6 +104,17 @@ export function afficherParametres(conteneur, { majCompteurs, params }) {
           valeurs[cle] = brut;
         }
       }
+      if (!('paiement_en_ligne_boutiques' in p)) { /* réglage absent de la base : rien à envoyer */ }
+      else if (form.paiement_toutes.checked) valeurs.paiement_en_ligne_boutiques = 'toutes';
+      else {
+        const ids = form.paiement_boutiques.value.split(/[,;\s]+/).filter(Boolean);
+        if (ids.some((x) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x))) return erreur('Boutiques autorisées : identifiants invalides.');
+        valeurs.paiement_en_ligne_boutiques = ids.map((x) => x.toLowerCase());
+      }
+      if (valeurs.paiement_en_ligne_boutiques === 'toutes' && p.paiement_en_ligne_boutiques !== 'toutes') {
+        const ok = await confirmer('Ouvrir le paiement en ligne à TOUTES les boutiques ? Faites-le seulement si la clé ChapChap Pay de PRODUCTION est en place.', { titre: 'Paiement en ligne', libelleOk: 'Ouvrir à toutes' });
+        if (!ok) return;
+      }
       valeurs.maintenance = form.maintenance.checked;
       valeurs.maintenance_message = form.maintenance_message.value.trim() || null;
       if (valeurs.maintenance !== Boolean(p.maintenance)) {
@@ -113,6 +129,7 @@ export function afficherParametres(conteneur, { majCompteurs, params }) {
       try { await rpc('admin_modifier_parametres', { p_valeurs: valeurs }); toast('Réglages enregistrés.', 'succes'); majCompteurs?.(); charger(); }
       catch (err) { boutonOccupe(bouton, false); erreur(erreurAdmin(err)); }
     });
+    form.paiement_toutes.addEventListener('change', () => { form.querySelector('[data-zone="boutiques-test"]').hidden = form.paiement_toutes.checked; });
     form.maintenance.addEventListener('change', () => form.querySelector('.adm-maintenance').classList.toggle('active', form.maintenance.checked));
   }
   charger();

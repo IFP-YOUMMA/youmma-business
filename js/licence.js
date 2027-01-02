@@ -33,6 +33,7 @@ const MESSAGES = {
   BOUTIQUE_SUSPENDUE: 'La boutique est suspendue : contactez YOUMMA.',
   TROP_DE_DEMANDES: 'Trop de tentatives en une heure. Réessayez un peu plus tard.',
   CLE_CHAPCHAP_MANQUANTE: 'Le paiement en ligne n’est pas encore ouvert. Contactez YOUMMA pour payer autrement.',
+  PAIEMENT_EN_LIGNE_FERME: 'Le paiement en ligne n’est pas encore ouvert pour cette boutique. Payez par WhatsApp YOUMMA.',
   CHAPCHAP_INDISPONIBLE: 'ChapChap Pay ne répond pas pour le moment. Réessayez dans quelques minutes.',
   SESSION: 'Votre connexion a expiré : reconnectez-vous.'
 };
@@ -104,6 +105,15 @@ export function afficherLicence(conteneur, params) {
     if (!i.peut_payer) {
       z.hidden = false;
       z.innerHTML = '<p class="discret">Le propriétaire ou le gérant de la boutique peut payer l’abonnement.</p>';
+      return;
+    }
+    if (!i.paiement_en_ligne) {
+      // Paiement en ligne pas encore ouvert à cette boutique (mode test ChapChap) : pas de bouton « Payer ».
+      z.hidden = false;
+      z.innerHTML = `
+        <h2>Payer</h2>
+        <p class="discret">Le paiement en ligne arrive bientôt. En attendant, YOUMMA active votre abonnement après paiement par Orange Money, MTN MoMo ou espèces.</p>
+        <a class="btn btn-secondaire" href="${esc(lienSupport(`Bonjour YOUMMA, je souhaite payer l’abonnement de la boutique « ${boutique.nom} ».`))}" target="_blank" rel="noopener">Payer par WhatsApp YOUMMA</a>`;
       return;
     }
     const montant = Number(i.prix_mois) * s.duree;

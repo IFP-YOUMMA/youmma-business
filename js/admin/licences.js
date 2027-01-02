@@ -69,7 +69,7 @@ export function afficherLicences(conteneur, { majCompteurs }) {
         <div class="adm-formule-haut"><span class="tres-gras">Abonnement YOUMMA Business</span><span class="discret gras">tarif unique</span></div>
         <span class="adm-formule-prix">${nombre(prixAbonnement(p))} <small>GNF / boutique / mois</small></span>
         <span class="adm-formule-desc">Tous les modules inclus · ${nombre(Number(p.sms_offerts_mois) || 0)} SMS offerts par mois payé · essai ${nombre(Number(p.essai_jours) || 0)} jours · délai de grâce ${nombre(Number(p.grace_jours) || 0)} jours, puis lecture seule</span>
-        <a class="btn btn-secondaire btn-petit" href="#/parametres">${estSuper() ? 'Modifier dans Réglages' : 'Voir les réglages'}</a>
+        <a class="btn btn-secondaire btn-petit" href="#/reglages">${estSuper() ? 'Modifier dans Réglages' : 'Voir les réglages'}</a>
       </div>`;
   }
 

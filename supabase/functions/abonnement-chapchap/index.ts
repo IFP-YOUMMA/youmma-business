@@ -58,8 +58,8 @@ async function rpc(nom, params, jeton) {
   const data = corps ? JSON.parse(corps) : null;
   if (!rep.ok) {
     const message = String(data?.message || data?.error || rep.status);
-    const code = message.match(/ACCES_REFUSE|TYPE_INVALIDE|BOUTIQUE_SUSPENDUE|TROP_DE_DEMANDES|PAIEMENT_INTROUVABLE/)?.[0];
-    if (code) throw new Erreur(code, code === 'ACCES_REFUSE' ? 403 : 400);
+    const code = message.match(/ACCES_REFUSE|TYPE_INVALIDE|BOUTIQUE_SUSPENDUE|TROP_DE_DEMANDES|PAIEMENT_INTROUVABLE|PAIEMENT_EN_LIGNE_FERME/)?.[0];
+    if (code) throw new Erreur(code, code === 'ACCES_REFUSE' || code === 'PAIEMENT_EN_LIGNE_FERME' ? 403 : 400);
     if (rep.status === 401 || /JWT|jwt/.test(message)) throw new Erreur('SESSION', 401);
     throw new Erreur('BASE', 500);
   }
