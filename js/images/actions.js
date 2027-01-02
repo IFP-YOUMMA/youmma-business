@@ -10,7 +10,7 @@ import { enregistrerPhotoArticle, enregistrerLogo } from './envoi.js';
 /** Vrai si l'erreur vient du quota de photos ; affiche alors le message avec le lien vers la licence. */
 export function signalerQuota(err) {
   if (!/QUOTA_PHOTOS/.test(String(err?.message || err || ''))) return false;
-  toast(messageErreur(err), 'erreur', 9000, { libelle: 'Ma licence', href: '#/licence' });
+  toast(messageErreur(err), 'erreur', 9000, { libelle: 'Mon abonnement', href: '#/licence' });
   return true;
 }
 

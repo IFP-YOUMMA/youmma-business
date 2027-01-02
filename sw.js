@@ -10,7 +10,7 @@
  * Vente sans réseau : la bibliothèque Supabase (cdn.jsdelivr.net, version figée dans l'adresse, donc jamais modifiée)
  * est gardée dans un cache à part (yb-bibliotheques) et servie « d'abord le cache » : l'appli s'ouvre sans réseau.
  */
-const VERSION_CACHE = 'yb-statique-v59';
+const VERSION_CACHE = 'yb-statique-v60';
 const CACHE_BIBLIOTHEQUES = 'yb-bibliotheques';
 /** Bibliothèques d'une autre origine gardées sur le téléphone (adresses à version figée, jamais modifiées). */
 const BIBLIOTHEQUES = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm'];

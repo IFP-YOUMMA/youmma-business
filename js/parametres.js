@@ -246,7 +246,7 @@ export function afficherParametres(conteneur, params = new URLSearchParams()) {
       <div class="jauge-licence" role="progressbar" aria-label="Durée restante de la licence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(l.progression * 100)}">
         <div class="jauge-licence-remplie" style="width:${Math.round(l.progression * 100)}%"></div>
       </div>
-      <a class="btn btn-licence btn-grand" href="#/licence">Ma licence et renouvellement</a>
+      <a class="btn btn-licence btn-grand" href="#/licence">Mon abonnement</a>
       <a class="btn btn-secondaire btn-bloc" href="#/aide">${icone('aide', 18, 2)} Aide : écrire à YOUMMA</a>`;
   }
 

@@ -3190,7 +3190,7 @@ body { font-variant-numeric: tabular-nums; }
   .bouton-vendre:hover { color: #FFFFFF; background: var(--primary-dark); }
   .shell.plein .bouton-vendre { display: none; }
   /* Documents (clôture, relevé de chantier, devis, rapports) : le bouton ne recouvre jamais un total. */
-  .shell:has(.releve-document, .apercu-doc, .page-rapports) .bouton-vendre { display: none; }
+  .shell:has(.releve-document, .apercu-doc, .page-rapports, .page-abonnement) .bouton-vendre { display: none; }
   .page { padding: 16px; gap: 14px; }
 }
 /* Impression et PDF (A4 ou ticket) : jamais de bouton « Vendre » sur le papier. */
@@ -3979,3 +3979,41 @@ a.cl-liste-ligne:hover { background: var(--bg); }
 .auj-hors-ligne h2 { display: flex; align-items: center; gap: 6px; }
 .auj-hl-credit { color: var(--primary-dark); }
 .auj-hl-alerte { display: flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 700; }
+
+/* ---------- Mon abonnement (tarif unique, ChapChap Pay) ---------- */
+.page-abonnement { max-width: 640px; }
+.ab-carte {
+  border-radius: 18px; padding: 20px; color: #fff; display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--navy) 100%); box-shadow: 0 6px 18px rgba(10, 61, 51, .18);
+}
+.ab-carte.ab-grace { background: linear-gradient(135deg, #B26A00 0%, #7A4A00 100%); }
+.ab-carte.ab-fin { background: linear-gradient(135deg, #8E2A2A 0%, #5E1616 100%); }
+.ab-carte-haut { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ab-pastille { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); }
+.ab-prix { font-weight: 700; font-size: 15px; white-space: nowrap; }
+.ab-prix small { font-weight: 500; opacity: .85; }
+.ab-jours { font-size: 34px; line-height: 1.1; font-weight: 800; margin-top: 8px; }
+.ab-sous { opacity: .9; font-size: 14px; }
+.ab-durees { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ab-durees .segment { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+.ab-total { margin: 12px 0 8px; font-size: 15px; }
+.ab-payer { width: 100%; }
+.ab-moyens { margin-top: 8px; }
+.ab-inclus { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
+.ab-inclus li { display: flex; gap: 10px; align-items: flex-start; }
+.ab-inclus li svg { color: var(--primary); flex: none; margin-top: 1px; }
+.ab-historique { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.ab-paiement { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--separateur); flex-wrap: wrap; }
+.ab-paiement:first-child { border-top: 0; }
+.ab-paiement-textes { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.ab-motif { color: var(--danger); font-size: 13px; }
+.ab-statut { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.ab-statut-valide { background: var(--succes-bg); color: var(--succes); }
+.ab-statut-attente { background: var(--alerte-bg); color: var(--alerte); }
+.ab-statut-echoue { background: var(--danger-bg); color: var(--danger); }
+.ab-retour { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; flex-wrap: wrap; }
+.ab-retour > span { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.ab-retour svg { flex: none; }
+.ab-retour-valide { background: var(--succes-bg); color: var(--succes); }
+.ab-retour-attente { background: var(--alerte-bg); color: var(--alerte); }
+.ab-retour-echoue { background: var(--danger-bg); color: var(--danger); }

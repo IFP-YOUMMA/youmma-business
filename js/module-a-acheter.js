@@ -29,7 +29,7 @@ export function afficherModuleAAcheter(conteneur, code, { icone: ic = 'cadenas',
     ? `<p class="bientot-statut">${icone('cadenas', 16, 2)} Option à activer${prix ? ` : ${esc(prix)}` : ''}</p>
         <a class="btn btn-whatsapp" href="${esc(lienSupport(message))}" target="_blank" rel="noopener">${icone('whatsapp', 18, 2)} Demander l’activation</a>`
     : `<p class="bientot-statut">${icone('cadenas', 16, 2)} Compris à partir de la formule ${esc(nomFormule(m.formule_min) || 'supérieure')}${formuleModules() ? ` · votre formule : ${esc(nomFormule(formuleModules()))}` : ''}</p>
-        <a class="btn btn-primaire" href="#/licence">Voir les formules et leurs prix</a>`}
+        <a class="btn btn-primaire" href="#/licence">Voir l’abonnement</a>`}
       </section>
     </div>`;
 }

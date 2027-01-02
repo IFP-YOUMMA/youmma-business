@@ -1,6 +1,6 @@
 /**
  * admin/parametres.js — Paramètres de la plateforme (super admin ; lecture seule pour un agent) :
- * durée d'essai, SMS offerts, WhatsApp du support, relances avant expiration, délai de grâce,
+ * prix de l'abonnement et SMS offerts par mois payé, durée d'essai, SMS offerts, WhatsApp du support, relances avant expiration, délai de grâce,
  * nom d'expéditeur SMS, mode maintenance + message (confirmation, en rouge) ;
  * étapes 14b-14c : option « boutique en ligne » (tarif, listes de boutiques) → admin/options.js.
  */
@@ -9,6 +9,9 @@ import { estSuper, rpc, premiere, erreurAdmin, telLocal, blocErreur, squelette }
 import { monterOptions } from './options.js';
 
 const CHAMPS = [
+  // Abonnement : un seul tarif par boutique et par mois (paiement ChapChap Pay ou enregistré à la main).
+  ['abonnement_prix', 'Prix de l’abonnement (GNF par boutique et par mois)', 'nombre'],
+  ['sms_offerts_mois', 'SMS offerts par mois d’abonnement payé', 'nombre'],
   ['essai_jours', 'Durée de l’essai (jours)', 'nombre'],
   ['sms_offerts', 'SMS offerts à l’inscription', 'nombre'],
   ['support_whatsapp', 'WhatsApp du support', 'tel'],
